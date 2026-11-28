@@ -403,7 +403,7 @@ class CoreConfigManagerTest {
         )
         val remoteDns = listOf("https://8.8.8.8/dns-query")
         val domesticDns = listOf("223.5.5.5", "119.29.29.29")
-        // In the order configureDns adds them, with Validate Region on, as it is by default.
+        // In the order configureDns adds them, with Validate Region turned on.
         val servers = ArrayList<Any>()
         CoreConfigManager.buildDnsFromRoutingRules(configContext, servers, remoteDns, domesticDns, excludeRegionDomains = true)
         CoreConfigManager.buildDnsValidateRegionFromRoutingRules(configContext, servers, remoteDns, domesticDns, validateRegion = true)
@@ -422,7 +422,8 @@ class CoreConfigManagerTest {
         val domestic = AppConfig.TAG_DOMESTIC_DNS
         assertEquals(listOf(domestic, domestic, null), asked.map { it.tag })
 
-        // With Validate Region off, the domestic servers answer it as any other direct domain, the last one finally.
+        // With Validate Region off, as it is by default, the domestic servers answer it as any other direct domain, the last
+        // one finally.
         val plain = ArrayList<Any>()
         CoreConfigManager.buildDnsFromRoutingRules(configContext, plain, remoteDns, domesticDns, excludeRegionDomains = false)
         CoreConfigManager.buildDnsValidateRegionFromRoutingRules(configContext, plain, remoteDns, domesticDns, validateRegion = false)
@@ -468,6 +469,16 @@ class CoreConfigManagerTest {
             // fakedns, the first server, answers an app first only for the domains it lists: a domain that another server
             // lists and fakedns does not would give the app a real address.
             assertEquals(emptySet<String>(), listed - fakeDns, "a DNS server lists these, and fakedns does not")
+
+            // With Validate Region turned on, the servers configureDns adds then, in its order: the region's as well.
+            val withRegion = ArrayList<Any>()
+            val remoteDns = listOf(AppConfig.DNS_PROXY)
+            val domesticDns = listOf(AppConfig.DNS_DIRECT)
+            CoreConfigManager.buildDnsFromRoutingRules(configContext, withRegion, remoteDns, domesticDns, excludeRegionDomains = true)
+            CoreConfigManager.buildDnsValidateRegionFromRoutingRules(configContext, withRegion, remoteDns, domesticDns, validateRegion = true)
+            val listedWithRegion = withRegion.filterIsInstance<V2rayConfig.DnsBean.ServersBean>()
+                .flatMap { it.domains.orEmpty() }.toSet()
+            assertEquals(fakeDns, listedWithRegion, "with Validate Region on, the DNS servers list other domains than fakedns")
         }
         // A blocked domain is left to the hosts, and geosite:cn without a rule to the remote servers.
         assertEquals(listOf("geosite:private", "domain:ir", "geosite:category-ir"), CoreConfigManager.fakeDnsDomains(iran))
@@ -479,9 +490,8 @@ class CoreConfigManagerTest {
          * The settings storage as a subclass-mocked handle, as CoreOutboundBuilderTest makes one: MMKV's decode methods
          * are native, which the default inline mock maker cannot stand in for, and MMKV.initialize never runs in unit
          * tests. configureDns reads its DNS settings as strings, which this handle, and those of the other tests that
-         * bind the storage first, answer with null, so that their defaults apply; and three switches, which this handle
-         * answers with their defaults and an unstubbed one of another test with false. A test here holds either way:
-         * with Validate Region off, the region servers are left out, whose domains the other servers list as well.
+         * bind the storage first, answer with null, so that their defaults apply; and three switches, all off by default,
+         * which this handle answers with their defaults and an unstubbed one of another test with false as well.
          */
         private val settings: MMKV = Mockito.mock(MMKV::class.java, Mockito.withSettings().mockMaker(MockMakers.SUBCLASS))
 

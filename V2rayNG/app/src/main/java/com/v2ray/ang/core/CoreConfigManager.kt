@@ -1311,7 +1311,9 @@ object CoreConfigManager {
         val domesticDns = SettingsManager.getDomesticDnsServers()
 
         val hosts = buildDnsHostsFromRoutingRules(configContext)
-        val validateRegion = MmkvManager.decodeSettingsBool(AppConfig.PREF_DNS_VALIDATE_REGION, true) == true
+        // PattNG: off unless turned on. It changes the DNS only once the last two rules give a region, see
+        // CoreConfigContextBuilder.calculateRoutingRegionForDns, which the Iran preset's never do.
+        val validateRegion = MmkvManager.decodeSettingsBool(AppConfig.PREF_DNS_VALIDATE_REGION, false) == true
         buildDnsFromRoutingRules(
             configContext = configContext,
             servers = servers,
