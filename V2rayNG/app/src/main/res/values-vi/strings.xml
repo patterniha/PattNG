@@ -147,6 +147,10 @@
     <string name="server_lab_bandwidth_up">Băng thông tải lên (đơn vị hỗ trợ: k/m/g/t)</string>
     <string name="server_lab_xhttp_mode">Chế độ XHTTP</string>
     <string name="server_lab_xhttp_extra">JSON thô của XHTTP Extra, định dạng: { XHTTPObject }</string>
+    <string name="server_lab_xdrive_service">Dịch vụ xdrive</string>
+    <string name="server_lab_xdrive_remote_folder">Thư mục từ xa xdrive</string>
+    <string name="server_lab_xdrive_secrets">Khóa bí mật xdrive, phân tách bằng dấu phẩy (Google Drive: ClientID,ClientSecret,RefreshToken; S3: AccessKey,SecretKey[,SessionToken])</string>
+    <string name="server_lab_xdrive_extra">JSON thô của xdrive Extra, định dạng: { XDriveObject } (s3, template, xmux…)</string>
     <string name="server_lab_final_mask">JSON thô của finalMask, định dạng: { FinalMaskObject }</string>
     <string name="preset_replace_title">Thay %1$s?</string>
     <string name="preset_replace_message">%1$s hiện tại không có trong danh sách và sẽ bị mất. Thay bằng %2$s?</string>
@@ -453,6 +457,7 @@
 
     <string name="import_subscription_success">Nhập gói đăng ký thành công!</string>
     <string name="import_subscription_failure">Nhập gói đăng ký không thành công!</string>
+    <string name="title_pref_hysteria_port_hopping_interval">Port Hopping Interval (seconds or min-max)</string>
     <string name="title_observatory_settings">Cài đặt giám sát kết nối (Observatory)</string>
     <string name="title_pref_observatory_least_ping_interval">Khoảng thời gian leastPing</string>
     <string name="title_pref_observatory_least_load_interval">Khoảng thời gian leastLoad</string>

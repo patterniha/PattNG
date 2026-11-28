@@ -21,7 +21,6 @@ import com.v2ray.ang.extension.delay
 import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.matchesPattern
 import com.v2ray.ang.extension.moveItem
-import com.v2ray.ang.handler.SubscriptionInfoParser
 import com.v2ray.ang.ui.base.BaseViewModel
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CancellationException
@@ -386,7 +385,6 @@ class MainViewModel(
             is MainAction.EditServer,
             is MainAction.ShareClipboard,
             is MainAction.ShareFullContent,
-            is MainAction.OpenSubscriptionLink,
             is MainAction.CopyDonationAddress,
             MainAction.OpenAuthorTelegram -> {
                 // Handled by Activity via its onAction lambda
@@ -577,9 +575,6 @@ class MainViewModel(
                     GroupMapItem(
                         id = it.guid,
                         remarks = it.subscription.remarks,
-                        usageInfo = it.subscription.usageInfo?.let { info ->
-                            SubscriptionInfoParser.withWebPageFallback(info, it.subscription.url)
-                        },
                     )
                 }
                 val selectedGroup = resolveSelectedGroup(groups)

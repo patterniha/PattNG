@@ -60,9 +60,6 @@ enum class SubscriptionUpdateKind {
 
     /** The subscriptions are updated while the list shows that it runs. */
     ONLY,
-
-    /** Nothing: neither the update nor the test is on. */
-    NONE,
 }
 
 /** PattNG: the options of an update of the subscriptions: those [on]; the others are off. */
@@ -72,13 +69,9 @@ data class SubscriptionUpdateOptions(val on: Set<SubscriptionUpdateOption> = emp
     /** These options with [option] turned on or off, as [value] says. */
     fun with(option: SubscriptionUpdateOption, value: Boolean) = copy(on = if (value) on + option else on - option)
 
-    /** What an update does with these options: with the test on, it runs in the background, with the update alone, here. */
+    /** What an update does with these options: with the test on, it runs in the background, else here. */
     val kind: SubscriptionUpdateKind
-        get() = when {
-            this[SubscriptionUpdateOption.TEST_AFTER] -> SubscriptionUpdateKind.WITH_TESTS
-            this[SubscriptionUpdateOption.UPDATE] -> SubscriptionUpdateKind.ONLY
-            else -> SubscriptionUpdateKind.NONE
-        }
+        get() = if (this[SubscriptionUpdateOption.TEST_AFTER]) SubscriptionUpdateKind.WITH_TESTS else SubscriptionUpdateKind.ONLY
 }
 
 /**

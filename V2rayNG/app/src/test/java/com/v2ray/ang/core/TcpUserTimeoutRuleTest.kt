@@ -29,7 +29,7 @@ class TcpUserTimeoutRuleTest {
             Case(EConfigType.VMESS, "tcp", null, null),
             Case(EConfigType.VMESS, null, null, null),
             Case(EConfigType.VLESS, "ws", AppConfig.TLS, "h2"),
-            // Only XHTTP dials QUIC for h3, and only with TLS; REALITY keeps it on HTTP/2.
+            // Only XHTTP and xdrive dial QUIC for h3, and only with TLS; REALITY keeps XHTTP on HTTP/2.
             Case(EConfigType.VLESS, "grpc", AppConfig.TLS, "h3"),
             Case(EConfigType.VLESS, "httpupgrade", AppConfig.TLS, null),
             Case(EConfigType.VLESS, "h2", AppConfig.TLS, "h2"),
@@ -37,6 +37,10 @@ class TcpUserTimeoutRuleTest {
             Case(EConfigType.VLESS, "xhttp", AppConfig.TLS, "h3,h2"),
             Case(EConfigType.VLESS, "xhttp", AppConfig.REALITY, "h3"),
             Case(EConfigType.VLESS, "xhttp", null, "h3"),
+            Case(EConfigType.VLESS, "xdrive", AppConfig.TLS, null),
+            Case(EConfigType.VLESS, "xdrive", AppConfig.TLS, "h2"),
+            Case(EConfigType.VLESS, "xdrive", AppConfig.TLS, "h3,h2"),
+            Case(EConfigType.VLESS, "xdrive", null, "h3"),
             Case(EConfigType.TROJAN, "tcp", AppConfig.TLS, null),
             Case(EConfigType.SHADOWSOCKS, "tcp", null, null),
             Case(EConfigType.SOCKS, null, null, null),
@@ -62,6 +66,7 @@ class TcpUserTimeoutRuleTest {
             Case(EConfigType.VLESS, "xhttp", AppConfig.TLS, "h3"),
             // The outbound offers the alpn trimmed, so this is h3 alone too.
             Case(EConfigType.VLESS, "xhttp", AppConfig.TLS, " h3 "),
+            Case(EConfigType.VLESS, "xdrive", AppConfig.TLS, "h3"),
             // An Aether profile goes by its core instead (AetherCore.connectsOverTcp).
             Case(EConfigType.AETHER, null, null, null),
             Case(EConfigType.CUSTOM, null, null, null),

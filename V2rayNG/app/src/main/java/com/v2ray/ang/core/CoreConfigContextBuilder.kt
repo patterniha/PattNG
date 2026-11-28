@@ -387,16 +387,11 @@ object CoreConfigContextBuilder {
         return result
     }
 
-    /**
-     * PattNG: [rulesets], the stored routing rulesets unless a test passes its own, give a region only when the
-     * second to last holds ip geoip:X alone and the last domain geosite:X alone. Upstream's checks were statements that
-     * nothing returned: a list of two counted by its first entry, and an empty one threw, which failed every
-     * configuration.
-     */
+    /** PattNG: [rulesets], the stored routing rulesets unless a test passes its own, see CoreConfigContextBuilderTest. */
     internal fun calculateRoutingRegionForDns(
         rulesets: List<RulesetItem>? = MmkvManager.decodeRoutingRulesets(),
     ): String? {
-        val rulesetItems = rulesets ?: return null
+        val rulesetItems = rulesets?.filter { it.enabled } ?: return null
         if (rulesetItems.size < 2) {
             return null
         }
@@ -404,20 +399,12 @@ object CoreConfigContextBuilder {
         val (secondLast, last) = rulesetItems.takeLast(2).let {
             it.getOrNull(0) to it.getOrNull(1)
         }
-        val secondLastValue = secondLast?.ip?.let {
-            if (it.size != 1 || !it[0].startsWith("geoip:")) {
-                null
-            } else {
-                it[0].substringAfter("geoip:")
-            }
+        if (secondLast?.outboundTag != AppConfig.TAG_DIRECT
+            || last?.outboundTag != AppConfig.TAG_DIRECT) {
+            return null
         }
-        val lastValue = last?.domain?.let {
-            if (it.size != 1 || !it[0].startsWith("geosite:")) {
-                null
-            } else {
-                it[0].substringAfter("geosite:")
-            }
-        }
+        val secondLastValue = secondLast.ip?.takeIf { it.size == 1 && it[0].startsWith("geoip:") }?.get(0)?.substringAfter("geoip:")
+        val lastValue = last.domain?.takeIf { it.size == 1 && it[0].startsWith("geosite:") }?.get(0)?.substringAfter("geosite:")
         val region = if (secondLastValue != null && lastValue != null) {
             if (secondLastValue == lastValue) {
                 secondLastValue

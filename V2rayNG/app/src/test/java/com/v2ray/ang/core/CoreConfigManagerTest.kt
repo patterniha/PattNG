@@ -403,25 +403,34 @@ class CoreConfigManagerTest {
         )
         val remoteDns = listOf("https://8.8.8.8/dns-query")
         val domesticDns = listOf("223.5.5.5", "119.29.29.29")
+        // In the order configureDns adds them, with Validate Region on, as it is by default.
         val servers = ArrayList<Any>()
-        CoreConfigManager.buildDnsValidateRegionFromRoutingRules(configContext, servers, remoteDns, domesticDns)
-        CoreConfigManager.buildDnsFromRoutingRules(configContext, servers, remoteDns, domesticDns)
+        CoreConfigManager.buildDnsFromRoutingRules(configContext, servers, remoteDns, domesticDns, excludeRegionDomains = true)
+        CoreConfigManager.buildDnsValidateRegionFromRoutingRules(configContext, servers, remoteDns, domesticDns, validateRegion = true)
 
-        // The servers the core asks for a geosite:cn domain: those whose domains match, in order, up to the first
-        // with finalQuery.
-        val matching = servers.filterIsInstance<V2rayConfig.DnsBean.ServersBean>()
+        // The servers the core asks for a geosite:cn domain: those whose domains match, in order, none of them with
+        // finalQuery.
+        val asked = servers.filterIsInstance<V2rayConfig.DnsBean.ServersBean>()
             .filter { AppConfig.GEOSITE_CN in it.domains.orEmpty() }
-        val last = matching.indexOfFirst { it.finalQuery == true }
-        assertTrue(last >= 0, "a geosite:cn domain must stop at the last domestic server")
-        val asked = matching.take(last + 1)
-        // A Chinese IP from each domestic server first, then any answer from the remote server (upstream PR 6483), then
-        // any answer from the domestic servers.
-        assertEquals(domesticDns + remoteDns + domesticDns, asked.map { it.address })
-        assertEquals(listOf(listOf(AppConfig.GEOIP_CN), listOf(AppConfig.GEOIP_CN), null, null, null), asked.map { it.expectIPs })
+        assertEquals(listOf(null, null, null), asked.map { it.finalQuery })
+        // A Chinese IP from each domestic server first, then any answer from the remote server. Since upstream PR 6532
+        // the domestic servers no longer give any answer after that.
+        assertEquals(domesticDns + remoteDns, asked.map { it.address })
+        assertEquals(listOf(listOf(AppConfig.GEOIP_CN), listOf(AppConfig.GEOIP_CN), null), asked.map { it.expectIPs })
         // The domestic servers query as domestic-dns, which goes direct; the remote one as the DNS module, through the
         // proxy.
         val domestic = AppConfig.TAG_DOMESTIC_DNS
-        assertEquals(listOf(domestic, domestic, null, domestic, domestic), asked.map { it.tag })
+        assertEquals(listOf(domestic, domestic, null), asked.map { it.tag })
+
+        // With Validate Region off, the domestic servers answer it as any other direct domain, the last one finally.
+        val plain = ArrayList<Any>()
+        CoreConfigManager.buildDnsFromRoutingRules(configContext, plain, remoteDns, domesticDns, excludeRegionDomains = false)
+        CoreConfigManager.buildDnsValidateRegionFromRoutingRules(configContext, plain, remoteDns, domesticDns, validateRegion = false)
+        val askedPlain = plain.filterIsInstance<V2rayConfig.DnsBean.ServersBean>()
+            .filter { AppConfig.GEOSITE_CN in it.domains.orEmpty() }
+        assertEquals(domesticDns, askedPlain.map { it.address })
+        assertEquals(listOf(null, null), askedPlain.map { it.expectIPs })
+        assertEquals(listOf(null, true), askedPlain.map { it.finalQuery })
     }
 
     @Test

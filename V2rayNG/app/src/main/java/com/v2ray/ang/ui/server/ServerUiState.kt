@@ -16,6 +16,7 @@ import com.v2ray.ang.AppConfig.WIREGUARD_LOCAL_ADDRESS_V4
 import com.v2ray.ang.AppConfig.WIREGUARD_LOCAL_ADDRESS_V6
 import com.v2ray.ang.AppConfig.WIREGUARD_LOCAL_MTU
 import com.v2ray.ang.AppConfig.WIREGUARD_LOCAL_REMOTE_DNS
+import com.v2ray.ang.AppConfig.XDRIVE_SERVICE_GOOGLE_DRIVE
 import com.v2ray.ang.core.AetherCore
 import com.v2ray.ang.core.AetherCoreManager
 import com.v2ray.ang.core.CoreOutboundBuilder
@@ -73,6 +74,9 @@ class ServerUiState(
     path: String = "",
     headers: String = "",
     xhttpExtra: String = "",
+    xdriveService: String = "",
+    xdriveSecrets: String = "",
+    xdriveExtra: String = "",
     finalMask: String = "",
     seed: String = "",
     kcpMtu: String = "",
@@ -163,6 +167,9 @@ class ServerUiState(
     var path by mutableStateOf(path)
     var headers by mutableStateOf(headers)
     var xhttpExtra by mutableStateOf(xhttpExtra)
+    var xdriveService by mutableStateOf(xdriveService)
+    var xdriveSecrets by mutableStateOf(xdriveSecrets)
+    var xdriveExtra by mutableStateOf(xdriveExtra)
     var finalMask by mutableStateOf(finalMask)
     var seed by mutableStateOf(seed)
     var kcpMtu by mutableStateOf(kcpMtu)
@@ -334,6 +341,7 @@ class ServerUiState(
         val isAether = configType == EConfigType.AETHER
         val isPsiphon = isAether && aetherPsiphon != AetherPsiphon.OFF.type
         val isTor = isAether && aetherTor != AetherTor.OFF.type
+        val isXdrive = network == NetworkType.XDRIVE.type
 
         val profile = initialConfig.copy(
             configType = configType,
@@ -377,6 +385,9 @@ class ServerUiState(
             path = path,
             headers = if (isMasque) headers.nullIfBlank() else null,
             xhttpExtra = xhttpExtra.nullIfBlank(),
+            xdriveService = if (isXdrive) xdriveService.ifBlank { XDRIVE_SERVICE_GOOGLE_DRIVE } else null,
+            xdriveSecrets = if (isXdrive) xdriveSecrets.nullIfBlank() else null,
+            xdriveExtra = if (isXdrive) xdriveExtra.nullIfBlank() else null,
             finalMask = finalMask.nullIfBlank(),
             seed = seed.nullIfBlank(),
             kcpMtu = kcpMtu.toIntOrNull(),
@@ -493,6 +504,9 @@ class ServerUiState(
                 path = initialConfig.path ?: "",
                 headers = initialConfig.headers ?: "",
                 xhttpExtra = initialConfig.xhttpExtra ?: "",
+                xdriveService = initialConfig.xdriveService ?: "",
+                xdriveSecrets = initialConfig.xdriveSecrets ?: "",
+                xdriveExtra = initialConfig.xdriveExtra ?: "",
                 finalMask = initialConfig.finalMask ?: "",
                 seed = initialConfig.seed ?: "",
                 kcpMtu = initialConfig.kcpMtu?.toString() ?: "",

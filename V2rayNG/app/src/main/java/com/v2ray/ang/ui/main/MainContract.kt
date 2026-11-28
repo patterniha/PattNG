@@ -80,7 +80,6 @@ sealed interface MainAction {
     data class ShareClipboard(val guid: String) : MainAction
     data class ShareFullContent(val guid: String) : MainAction
     data object DismissQRCodeDialog : MainAction
-    data class OpenSubscriptionLink(val url: String) : MainAction
 
     /** PattNG: the Donate dialog's copy button of [address], one of AppConfig.DONATION_WALLETS. */
     data class CopyDonationAddress(val address: String) : MainAction

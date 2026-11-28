@@ -309,6 +309,12 @@ class CoreConfigContextBuilderTest {
         )
         assertNull(regionOf(rule(ip = listOf("geoip:cn")), rule(domain = emptyList())))
         assertNull(regionOf(rule(ip = emptyList()), rule(domain = listOf("geosite:cn"))))
+        // Only the rules that are on count, and only when both of the last two go direct (upstream PR 6532).
+        val off = rule(domain = listOf("geosite:private")).apply { enabled = false }
+        assertEquals("cn", regionOf(rule(ip = listOf("geoip:cn")), rule(domain = listOf("geosite:cn")), off))
+        assertNull(regionOf(rule(ip = listOf("geoip:cn")).apply { enabled = false }, rule(domain = listOf("geosite:cn"))))
+        assertNull(regionOf(rule(ip = listOf("geoip:cn")).apply { outboundTag = AppConfig.TAG_PROXY }, rule(domain = listOf("geosite:cn"))))
+        assertNull(regionOf(rule(ip = listOf("geoip:cn")), rule(domain = listOf("geosite:cn")).apply { outboundTag = AppConfig.TAG_BLOCKED }))
         // Fewer than two rules, or none stored.
         assertNull(regionOf(rule(domain = listOf("geosite:cn"))))
         assertNull(CoreConfigContextBuilder.calculateRoutingRegionForDns(null))

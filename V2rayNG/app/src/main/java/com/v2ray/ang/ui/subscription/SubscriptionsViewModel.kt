@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.SubscriptionUpdateMessage
+import com.v2ray.ang.dto.SubscriptionUpdateResult
 import com.v2ray.ang.dto.entities.SubscriptionCache
 import com.v2ray.ang.extension.moveItem
 import com.v2ray.ang.handler.AngConfigManager
@@ -249,32 +250,31 @@ class SubscriptionsViewModel(
     suspend fun storedUpdateOptions(): SubscriptionUpdateOptions = optionsStorage.withLock { source.loadUpdateOptions() }
 
     /**
-     * Updates the subscriptions as their options say, see [SubscriptionUpdateOptions.kind]. PattNG: by the options as
-     * stored, see [storedUpdateOptions], since the update reads them too; the update chosen starts, and one run here
-     * ends, even when the screen closes meanwhile, as one started at once did before.
+     * Updates the subscriptions as their options say, see [SubscriptionUpdateOptions.kind]: the one of [subId] alone
+     * when given, as its refresh button asks, else all of them. PattNG: by the options as stored, see
+     * [storedUpdateOptions], since the update reads them too; the update chosen starts, and one run here ends, even when
+     * the screen closes meanwhile, as one started at once did before.
      */
-    fun updateSubscriptions() {
+    fun updateSubscriptions(subId: String? = null) {
         viewModelScope.launch {
             try {
                 val result = withContext(NonCancellable) {
                     when (storedUpdateOptions().kind) {
                         // If auto test is enabled, trigger background service for long-running task
                         SubscriptionUpdateKind.WITH_TESTS -> {
-                            startUpdateWithTests()
+                            startUpdateWithTests(subId)
                             null
                         }
-                        // If only update is enabled, perform local update with UI loading state
+                        // Perform local update with UI loading state
                         SubscriptionUpdateKind.ONLY -> showingProgress {
                             withContext(Dispatchers.IO) {
-                                AngConfigManager.updateConfigViaSubAll().also {
+                                updateConfigs(subId).also {
                                     // The main screen reloads the configs. Sent from here, the message also goes out when
                                     // this page closes before the update ends.
                                     if (it.configCount > 0) MessageHelper.sendMsg2UI(app, AppConfig.MSG_SERVERS_CHANGED, "")
                                 }
                             }
                         }
-
-                        SubscriptionUpdateKind.NONE -> null
                     }
                 } ?: return@launch
 
@@ -319,15 +319,33 @@ class SubscriptionsViewModel(
     }
 
     /**
-     * Has the update service update, then test, the subscriptions that are on and have a URL, in the background. PattNG:
-     * a start the system refused, as from the background, is told rather than said to run.
+     * The configs of the subscription of [subId] updated, or of all the subscriptions when null. PattNG: the one
+     * subscription as stored, read once what the list asked to store before is stored.
      */
-    private suspend fun startUpdateWithTests() {
+    private suspend fun updateConfigs(subId: String?): SubscriptionUpdateResult =
+        if (subId == null) {
+            AngConfigManager.updateConfigViaSubAll()
+        } else {
+            storage.withLock { source.loadSubscriptions() }.find { it.guid == subId }
+                ?.let { AngConfigManager.updateConfigViaSub(it) }
+                ?: SubscriptionUpdateResult()
+        }
+
+    /**
+     * Has the update service update, then test, the subscription of [subId], or else the subscriptions that are on and
+     * have a URL, in the background. PattNG: a start the system refused, as from the background, is told rather than
+     * said to run.
+     */
+    private suspend fun startUpdateWithTests(subId: String? = null) {
         SettingsChangeManager.makeSetupGroupTab()
         // PattNG: read off the main thread, once what the list asked to store before is stored.
-        val subIds = storage.withLock { source.loadSubscriptions() }
-            .filter { it.subscription.enabled && it.subscription.url.isNotEmpty() }
-            .map { it.guid }
+        val subIds = if (subId != null) {
+            listOf(subId)
+        } else {
+            storage.withLock { source.loadSubscriptions() }
+                .filter { it.subscription.enabled && it.subscription.url.isNotEmpty() }
+                .map { it.guid }
+        }
 
         if (subIds.isNotEmpty() &&
             !MessageHelper.sendMsg2SubscriptionService(app, SubscriptionUpdateMessage(AppConfig.MSG_SUB_UPDATE_START, false, subIds))

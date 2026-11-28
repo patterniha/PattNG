@@ -147,6 +147,10 @@
     <string name="server_lab_bandwidth_up">وا روء رئڌن پئنا باند (واهڌ)</string>
     <string name="server_lab_xhttp_mode">هالت XHTTP</string>
     <string name="server_lab_xhttp_extra">XHTTP Extra خام JSON، قالوو: { XHTTPObject }</string>
+    <string name="server_lab_xdrive_service">سرویس xdrive</string>
+    <string name="server_lab_xdrive_remote_folder">پوشه دیر xdrive</string>
+    <string name="server_lab_xdrive_secrets">رمزا xdrive، جدا وا ویرگول (Google Drive: ClientID,ClientSecret,RefreshToken; S3: AccessKey,SecretKey[,SessionToken])</string>
+    <string name="server_lab_xdrive_extra">xdrive Extra خام JSON، قالوو: { XDriveObject } (s3, template, xmux…)</string>
     <string name="server_lab_final_mask">finalMask خام JSON، قالوو: { FinalMaskObject }</string>
     <string name="preset_replace_title">%1$s جایگزین بۊ؟</string>
     <string name="preset_replace_message">%1$s ایسا مئن فهرست نی وو پاک ابۊ. وا %2$s جایگزین بۊ؟</string>
@@ -455,6 +459,7 @@
 
     <string name="import_subscription_success">اشتراک وا مووفقیت و من ٱوورده وابی</string>
     <string name="import_subscription_failure">و من ٱووردن اشتراک مووفق نبی</string>
+    <string name="title_pref_hysteria_port_hopping_interval">Port Hopping Interval (seconds or min-max)</string>
     <string name="title_observatory_settings">سامووا واجۊری منپیز (Observatory)</string>
     <string name="title_pref_observatory_least_ping_interval">فاسله leastPing</string>
     <string name="title_pref_observatory_least_load_interval">فاسله leastLoad</string>

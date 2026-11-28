@@ -556,7 +556,8 @@ class SubscriptionsViewModelTest {
 
     @Test
     fun anUpdateDoesWhatItsOptionsSayTheTestBeforeTheUpdateAlone() {
-        assertEquals(SubscriptionUpdateKind.NONE, SubscriptionUpdateOptions().kind)
+        // With the test off, the list updates, the update option on or not.
+        assertEquals(SubscriptionUpdateKind.ONLY, SubscriptionUpdateOptions().kind)
         assertEquals(SubscriptionUpdateKind.ONLY, SubscriptionUpdateOptions(setOf(SubscriptionUpdateOption.UPDATE)).kind)
         assertEquals(SubscriptionUpdateKind.WITH_TESTS, SubscriptionUpdateOptions(setOf(SubscriptionUpdateOption.TEST_AFTER)).kind)
         assertEquals(
@@ -565,7 +566,7 @@ class SubscriptionsViewModelTest {
         )
         // Removing and sorting only follow a test.
         assertEquals(
-            SubscriptionUpdateKind.NONE,
+            SubscriptionUpdateKind.ONLY,
             SubscriptionUpdateOptions(setOf(SubscriptionUpdateOption.REMOVE_INVALID_AFTER_TEST, SubscriptionUpdateOption.SORT_AFTER_TEST)).kind,
         )
     }

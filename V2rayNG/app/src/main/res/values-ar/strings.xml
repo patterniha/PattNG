@@ -147,6 +147,10 @@
     <string name="server_lab_bandwidth_up">عرض النطاق للرفع (الوحدات المدعومة: k/m/g/t)</string>
     <string name="server_lab_xhttp_mode">وضع XHTTP</string>
     <string name="server_lab_xhttp_extra">JSON خام لحقل XHTTP Extra، بالتنسيق: { XHTTPObject }</string>
+    <string name="server_lab_xdrive_service">خدمة xdrive</string>
+    <string name="server_lab_xdrive_remote_folder">المجلد البعيد لـ xdrive</string>
+    <string name="server_lab_xdrive_secrets">أسرار xdrive مفصولة بفواصل (Google Drive: ClientID,ClientSecret,RefreshToken; S3: AccessKey,SecretKey[,SessionToken])</string>
+    <string name="server_lab_xdrive_extra">JSON خام لحقل xdrive Extra، بالتنسيق: { XDriveObject } (s3, template, xmux…)</string>
     <string name="server_lab_final_mask">JSON خام لحقل finalMask، بالتنسيق: { FinalMaskObject }</string>
     <string name="preset_replace_title">استبدال %1$s؟</string>
     <string name="preset_replace_message">قيمة %1$s الحالية ليست من القائمة وستُفقد. هل تريد استبدالها بـ %2$s؟</string>
@@ -463,6 +467,7 @@
 
     <string name="import_subscription_success">تم استيراد الاشتراك بنجاح</string>
     <string name="import_subscription_failure">فشل استيراد الاشتراك</string>
+    <string name="title_pref_hysteria_port_hopping_interval">Port Hopping Interval (seconds or min-max)</string>
     <string name="title_observatory_settings">إعدادات مراقبة الاتصال (Observatory)</string>
     <string name="title_pref_observatory_least_ping_interval">فاصل leastPing</string>
     <string name="title_pref_observatory_least_load_interval">فاصل leastLoad</string>

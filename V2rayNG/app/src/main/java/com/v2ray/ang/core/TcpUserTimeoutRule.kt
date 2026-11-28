@@ -19,8 +19,9 @@ object TcpUserTimeoutRule {
      * its editor holds them, connects over TCP: never for WireGuard and Hysteria2, which run over UDP; always for SOCKS
      * and HTTP, whose outbound takes no transport of the profile's; MASQUE only over HTTP/2, as
      * [CoreOutboundBuilder.toOutboundMasque] runs it, with the alpn h2; VMess, VLESS, Shadowsocks and Trojan unless over
-     * mKCP, or over XHTTP with TLS and the alpn h3 alone, which the fork then dials over QUIC (its splithttp dialer;
-     * REALITY keeps it on HTTP/2). An Aether profile goes by its core instead, see [AetherCore.connectsOverTcp].
+     * mKCP, or over XHTTP or xdrive with TLS and the alpn h3 alone, which the fork then dials over QUIC (its splithttp
+     * and xdrive dialers; REALITY keeps XHTTP on HTTP/2 and takes no xdrive). An Aether profile goes by its core
+     * instead, see [AetherCore.connectsOverTcp].
      */
     fun applies(configType: EConfigType, network: String?, security: String?, alpn: String?): Boolean = when (configType) {
         EConfigType.SOCKS, EConfigType.HTTP -> true
@@ -28,7 +29,8 @@ object TcpUserTimeoutRule {
         EConfigType.VMESS, EConfigType.VLESS, EConfigType.SHADOWSOCKS, EConfigType.TROJAN ->
             when (NetworkType.fromString(network?.trim())) {
                 NetworkType.KCP -> false
-                NetworkType.XHTTP -> !(security == AppConfig.TLS && CoreOutboundBuilder.alpnProtocols(alpn) == listOf("h3"))
+                NetworkType.XHTTP, NetworkType.XDRIVE ->
+                    !(security == AppConfig.TLS && CoreOutboundBuilder.alpnProtocols(alpn) == listOf("h3"))
                 else -> true
             }
 
