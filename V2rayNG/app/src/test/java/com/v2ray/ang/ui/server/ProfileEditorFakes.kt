@@ -4,6 +4,7 @@ import com.v2ray.ang.dto.ByName
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
 import kotlinx.coroutines.CompletableDeferred
+import com.v2ray.ang.vm.ProfileEditorSource
 
 /** The stored profiles an editor's test looks names up among, as [withStoredProfileNames] looks them up among the profiles of the device. */
 internal class FakeProfileNames {

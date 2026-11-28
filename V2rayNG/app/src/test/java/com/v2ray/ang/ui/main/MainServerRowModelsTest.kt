@@ -6,6 +6,8 @@ import com.v2ray.ang.enums.AetherProtocol
 import com.v2ray.ang.enums.EConfigType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import com.v2ray.ang.ui.mobile.main.component.aetherProtocolLabels
+import com.v2ray.ang.ui.mobile.main.component.serverProtocolDescription
 
 class MainServerRowModelsTest {
 

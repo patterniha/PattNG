@@ -5,12 +5,16 @@ import com.v2ray.ang.core.CoreConfigContextBuilder
 import com.v2ray.ang.dto.ByName
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.ui.mobile.server.withoutProxyChainMember
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import com.v2ray.ang.ui.mobile.server.ProxyChainProblem
+import com.v2ray.ang.ui.mobile.server.hasSecondAetherMember
+import com.v2ray.ang.ui.mobile.server.proxyChainProblem
 
 class ProxyChainMembersTest {
     private fun dialled(type: EConfigType) = ProfileItem.create(type).apply { server = "203.0.113.7"; serverPort = "443" }

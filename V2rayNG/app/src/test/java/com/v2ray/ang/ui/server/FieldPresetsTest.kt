@@ -2,13 +2,14 @@ package com.v2ray.ang.ui.server
 
 import com.v2ray.ang.AppResources
 import com.v2ray.ang.core.AetherExit
-import com.v2ray.ang.ui.server.FieldPresets.Match
+import com.v2ray.ang.ui.mobile.server.FieldPresets.Match
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import com.v2ray.ang.ui.mobile.server.FieldPresets
 
 /**
  * The ready-made values the finalMask, cipherSuites and dialMode fields offer: which one a field holds, whether a pick

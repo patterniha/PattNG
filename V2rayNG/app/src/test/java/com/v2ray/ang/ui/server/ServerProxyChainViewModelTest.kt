@@ -5,7 +5,7 @@ import com.v2ray.ang.R
 import com.v2ray.ang.dto.CoreConfigContext
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
-import com.v2ray.ang.ui.base.EditorOutcome
+import com.v2ray.ang.vm.EditorOutcome
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -20,6 +20,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
+import com.v2ray.ang.vm.ProxyChainOpening
+import com.v2ray.ang.vm.ServerProxyChainViewModel
 
 class ServerProxyChainViewModelTest {
 

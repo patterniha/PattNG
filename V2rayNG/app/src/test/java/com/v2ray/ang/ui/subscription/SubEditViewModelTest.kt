@@ -7,7 +7,7 @@ import com.v2ray.ang.dto.CoreConfigContext
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.enums.EConfigType
-import com.v2ray.ang.ui.base.EditorOutcome
+import com.v2ray.ang.vm.EditorOutcome
 import com.v2ray.ang.ui.server.FakeProfileNames
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +23,9 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
+import com.v2ray.ang.vm.SubEditOpening
+import com.v2ray.ang.vm.SubEditSource
+import com.v2ray.ang.vm.SubEditViewModel
 
 class SubEditViewModelTest {
 

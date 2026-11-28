@@ -1,9 +1,11 @@
 package com.v2ray.ang.ui.compose
 
+import com.v2ray.ang.ui.mobile.compose.filterDropdownOptions
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import com.v2ray.ang.ui.mobile.compose.dropdownHasEntries
 
 class FormFieldsTest {
     private val names = listOf("123abc", "hk-hongkong", "Japan-Tokyo")

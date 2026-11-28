@@ -32,6 +32,11 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
+import com.v2ray.ang.vm.AetherKeysNotice
+import com.v2ray.ang.vm.AetherKeysSource
+import com.v2ray.ang.vm.AetherLogText
+import com.v2ray.ang.vm.AetherSession
+import com.v2ray.ang.vm.AetherKeysViewModel
 
 class AetherKeysViewModelTest {
 

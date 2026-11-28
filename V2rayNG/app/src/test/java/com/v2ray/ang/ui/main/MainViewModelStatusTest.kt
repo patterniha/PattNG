@@ -3,6 +3,8 @@ package com.v2ray.ang.ui.main
 import com.v2ray.ang.dto.ConnectionTestResult
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import com.v2ray.ang.ui.mobile.main.MainStatus
+import com.v2ray.ang.vm.MainViewModel
 
 class MainViewModelStatusTest {
 

@@ -7,7 +7,7 @@ import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.fmt.CustomFmt
 import com.v2ray.ang.fmt.CustomOutboundFmt
 import com.v2ray.ang.handler.AngConfigManager
-import com.v2ray.ang.ui.base.EditorOutcome
+import com.v2ray.ang.vm.EditorOutcome
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -22,6 +22,9 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
+import com.v2ray.ang.vm.CustomConfigOpening
+import com.v2ray.ang.vm.ServerCustomConfigViewModel
+import com.v2ray.ang.vm.malformedConfig
 
 class ServerCustomConfigViewModelTest {
 

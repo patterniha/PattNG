@@ -7,6 +7,8 @@ import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.fmt.AetherFmt
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import com.v2ray.ang.ui.mobile.server.EditorMessage
+import com.v2ray.ang.ui.mobile.server.messageOfAetherProblem
 
 class AetherProblemsTest {
 

@@ -8,7 +8,6 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.v2ray.ang.dto.ConnectionTestResult
-import com.v2ray.ang.dto.SubscriptionUpdateResult
 import com.v2ray.ang.dto.TestServiceMessage
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.ServerAffiliationInfo
@@ -43,6 +42,11 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import com.v2ray.ang.ui.mobile.main.MainAction
+import com.v2ray.ang.vm.MainDataSource
+import com.v2ray.ang.ui.mobile.main.MainServiceEvent
+import com.v2ray.ang.ui.mobile.main.MainStatus
+import com.v2ray.ang.vm.MainViewModel
 
 class MainViewModelServersChangedTest {
 
@@ -94,9 +98,6 @@ class MainViewModelServersChangedTest {
         override fun setSelectServer(guid: String) = Unit
         override fun getConfirmRemove() = false
         override fun getDoubleColumnDisplay() = false
-        override fun isGroupAllDisplayEnabled() = showAllGroup
-        override fun getString(resId: Int) = ""
-        override fun getString(resId: Int, vararg formatArgs: Any) = ""
         override fun getStringArray(resId: Int) = emptyList<String>()
         override fun getSubscriptions() = buildList {
             if (showAllGroup) add(SubscriptionCache("", SubscriptionItem(remarks = "All")))
@@ -158,12 +159,8 @@ class MainViewModelServersChangedTest {
         override fun sortByTestResultsForSub(subId: String) = Unit
         override fun getSubsList() = listOf(SUB)
         override suspend fun importBatchConfig(server: String?, subscriptionId: String, updateUI: Boolean) = 0 to 0
-        override fun updateConfigViaSubAll() = SubscriptionUpdateResult()
-        override fun updateConfigViaSub(subscriptionCache: SubscriptionCache) = SubscriptionUpdateResult()
         override fun shareNonCustomConfigsToClipboard(guids: List<String>) = 0
         override fun share2QRCode(guid: String): Bitmap? = null
-        override fun share2Clipboard(guid: String) = false
-        override fun sendMsg2Service(msgId: Int, content: String) = Unit
         override fun queryServiceState() = Unit
         override fun sendMsg2TestService(msg: TestServiceMessage, requestId: String?) = Unit
         override fun cancelAllPing() = Unit
@@ -190,7 +187,7 @@ class MainViewModelServersChangedTest {
     @Test
     fun serversChangedAwayFromTheScreenReloadTheirTab() = runBlocking {
         val source = FakeSource()
-        val viewModel = MainViewModel(mock<Application>(), source, SavedStateHandle())
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
         viewModel.awaitServers("a", "b")
 
         // An update on the subscription page or in the subscription service, or an import, replaced the configs
@@ -205,7 +202,7 @@ class MainViewModelServersChangedTest {
         // PattNG: the service answers the delay and then the IP lookup of one request. A cancel before the delay ends the
         // test; a cancelled IP lookup keeps the delay shown; a reply to an older request changes nothing.
         val source = FakeSource()
-        val viewModel = MainViewModel(mock<Application>(), source, SavedStateHandle())
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
         viewModel.awaitServers("a", "b")
         source.events.send(MainServiceEvent.StateRunning)
         viewModel.awaitStatus(MainStatus.Connected)
@@ -241,7 +238,7 @@ class MainViewModelServersChangedTest {
     fun aMoveIsShownAtOnceAndStoredByTheTwoGuids() = runBlocking {
         val source = FakeSource()
         source.serverGuids = listOf("a", "b", "c")
-        val viewModel = MainViewModel(mock<Application>(), source, SavedStateHandle())
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
         viewModel.awaitServers("a", "b", "c")
 
         viewModel.onAction(MainAction.MoveServer(SUB, "c", "a"))
@@ -258,7 +255,7 @@ class MainViewModelServersChangedTest {
     fun aMoveOfAProfileNotShownOrInTheListOfEveryGroupShowsAndStoresNothing() = runBlocking {
         val source = FakeSource()
         source.showAllGroup = true
-        val viewModel = MainViewModel(mock<Application>(), source, SavedStateHandle())
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
         viewModel.awaitServers("a", "b")
         viewModel.awaitServers("a", "b", groupId = "")
 
@@ -277,7 +274,7 @@ class MainViewModelServersChangedTest {
     fun aMoveWhileTheListIsFilteredKeepsTheProfilesFilteredOutInTheGroup() = runBlocking {
         val source = FakeSource()
         source.serverGuids = listOf("a", "b", "c")
-        val viewModel = MainViewModel(mock<Application>(), source, SavedStateHandle())
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
         viewModel.awaitServers("a", "b", "c")
         // As while a search ends: the list shown is still the filtered one.
         viewModel.filterConfig("^(a|c)$")
@@ -299,7 +296,7 @@ class MainViewModelServersChangedTest {
         // The activity's factory takes the SavedStateHandle from the extras of a SavedStateRegistryOwner, which a bare
         // store has none of; the view model is made as there otherwise.
         val viewModel = ViewModelProvider(owner, viewModelFactory {
-            initializer { MainViewModel(mock<Application>(), source, SavedStateHandle()) }
+            initializer { MainViewModel(mock<Application>(), SavedStateHandle(), source) }
         })[MainViewModel::class.java]
         viewModel.awaitServers("a", "b", "c")
         source.hold(0)
@@ -320,7 +317,7 @@ class MainViewModelServersChangedTest {
     fun aReloadWhileAMoveIsBeingStoredReadsTheGroupOnceTheMoveIsStored() = runBlocking {
         val source = FakeSource()
         source.serverGuids = listOf("a", "b", "c")
-        val viewModel = MainViewModel(mock<Application>(), source, SavedStateHandle())
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
         viewModel.awaitServers("a", "b", "c")
         source.hold(0)
 
@@ -343,7 +340,7 @@ class MainViewModelServersChangedTest {
     fun aMoveTheStorageRefusesIsToldAndTheGroupsShownAsStored() = runBlocking {
         val source = FakeSource()
         source.serverGuids = listOf("a", "b", "c")
-        val viewModel = MainViewModel(mock<Application>(), source, SavedStateHandle())
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
         viewModel.awaitServers("a", "b", "c")
         assertNull(viewModel.uiState.value.moveRefusal)
         source.refusals.set(1)
@@ -361,7 +358,7 @@ class MainViewModelServersChangedTest {
     fun aRefusalSetAgainRightAfterTheLastWasToldIsToldToo() = runBlocking {
         val source = FakeSource()
         source.serverGuids = listOf("a", "b", "c")
-        val viewModel = MainViewModel(mock<Application>(), source, SavedStateHandle())
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
         viewModel.awaitServers("a", "b", "c")
         source.refusals.set(2)
 
@@ -383,7 +380,7 @@ class MainViewModelServersChangedTest {
     fun aRefusedMoveIsToldOnceTheMovesQueuedBehindItAreStoredAndNotAgain() = runBlocking {
         val source = FakeSource()
         source.serverGuids = listOf("a", "b", "c")
-        val viewModel = MainViewModel(mock<Application>(), source, SavedStateHandle())
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
         viewModel.awaitServers("a", "b", "c")
         source.refusals.set(1)
         source.hold(0)
@@ -414,7 +411,7 @@ class MainViewModelServersChangedTest {
     fun aReadingTakenBeforeAMoveShownWasStoredIsHeldBackAndTheGroupShownAnewOnceItIs() = runBlocking {
         val source = FakeSource()
         source.serverGuids = listOf("a", "b", "c")
-        val viewModel = MainViewModel(mock<Application>(), source, SavedStateHandle())
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
         viewModel.awaitServers("a", "b", "c")
         val readGate = CountDownLatch(1)
         source.holdNextListRead = readGate
@@ -466,7 +463,7 @@ class MainViewModelServersChangedTest {
     fun aReadingFilteredBeforeTheSearchChangedIsTakenAnewForTheNewOne() = runBlocking {
         val source = FakeSource()
         source.showAllGroup = true
-        val viewModel = MainViewModel(mock<Application>(), source, SavedStateHandle())
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
         viewModel.awaitServers("a", "b", groupId = "")
         source.holdNextAllRowsRead = CountDownLatch(1)
         val gate = source.holdNextAllRowsRead!!
@@ -488,7 +485,7 @@ class MainViewModelServersChangedTest {
     fun aReadingOlderThanTheOneShownIsNotShownOverIt() = runBlocking {
         val source = FakeSource()
         source.showAllGroup = true
-        val viewModel = MainViewModel(mock<Application>(), source, SavedStateHandle())
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
         viewModel.awaitServers("a", "b", groupId = "")
         source.holdNextAllRowsRead = CountDownLatch(1)
         val gate = source.holdNextAllRowsRead!!
@@ -511,7 +508,7 @@ class MainViewModelServersChangedTest {
     fun aRefusalWithAReadingHeldBackIsToldAndTheGroupsShownAsStored() = runBlocking {
         val source = FakeSource()
         source.serverGuids = listOf("a", "b", "c")
-        val viewModel = MainViewModel(mock<Application>(), source, SavedStateHandle())
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
         viewModel.awaitServers("a", "b", "c")
         source.refusals.set(1)
         val readGate = CountDownLatch(1)
@@ -544,7 +541,7 @@ class MainViewModelServersChangedTest {
     fun theFilterShowingTheCachedListWhileAMoveIsBeingStoredIsHeldBackUntilItIs() = runBlocking {
         val source = FakeSource()
         source.serverGuids = listOf("a", "b", "c")
-        val viewModel = MainViewModel(mock<Application>(), source, SavedStateHandle())
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
         viewModel.awaitServers("a", "b", "c")
         source.hold(0)
 

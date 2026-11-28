@@ -7,6 +7,8 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import com.v2ray.ang.vm.AetherEditorRepository
+import com.v2ray.ang.vm.AetherSession
 
 class AetherEditorRepositoryTest {
 

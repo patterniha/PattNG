@@ -25,6 +25,12 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
+import com.v2ray.ang.vm.SubscriptionListSource
+import com.v2ray.ang.vm.SubscriptionUpdateKind
+import com.v2ray.ang.vm.SubscriptionUpdateOption
+import com.v2ray.ang.vm.SubscriptionUpdateOptions
+import com.v2ray.ang.vm.SubscriptionsViewModel
+import com.v2ray.ang.vm.SubscriptionUpdateViewModel
 
 class SubscriptionsViewModelTest {
 
@@ -134,6 +140,9 @@ class SubscriptionsViewModelTest {
     }
 
     private fun viewModel() = SubscriptionsViewModel(mock<Application>(), source)
+
+    /** The update's options, which the update dialog shows, see SubscriptionUpdateViewModel. */
+    private fun updateViewModel() = SubscriptionUpdateViewModel(mock<Application>(), source)
 
     private fun SubscriptionsViewModel.shown(): List<String> = subsFlow.value.map { it.guid }
 
@@ -458,7 +467,7 @@ class SubscriptionsViewModelTest {
         source.options = SubscriptionUpdateOptions(setOf(SubscriptionUpdateOption.UPDATE))
         val gate = CompletableDeferred<Unit>()
         source.optionLoadGate = gate
-        val viewModel = viewModel()
+        val viewModel = updateViewModel()
 
         viewModel.loadUpdateOptions()
         assertEquals(null, viewModel.updateOptions.value)
@@ -469,7 +478,7 @@ class SubscriptionsViewModelTest {
 
     @Test
     fun anUpdateOptionIsShownAtOnceAndStoredInItsTurn() {
-        val viewModel = viewModel()
+        val viewModel = updateViewModel()
         viewModel.loadUpdateOptions()
         val gate = CompletableDeferred<Unit>()
         source.optionWriteGate = gate
@@ -490,7 +499,7 @@ class SubscriptionsViewModelTest {
 
     @Test
     fun anUpdateOptionTheStorageRefusesIsToldAndTheOptionsReadAgain() {
-        val viewModel = viewModel()
+        val viewModel = updateViewModel()
         viewModel.loadUpdateOptions()
         source.refuseWrites = true
 
@@ -503,7 +512,7 @@ class SubscriptionsViewModelTest {
 
     @Test
     fun anOptionChangeAskedForWhileTheOptionsAreReadIsShownAndTheyAreReadAgainAfterIt() {
-        val viewModel = viewModel()
+        val viewModel = updateViewModel()
         viewModel.loadUpdateOptions()
         val gate = CompletableDeferred<Unit>()
         source.optionLoadGate = gate
@@ -529,7 +538,7 @@ class SubscriptionsViewModelTest {
 
     @Test
     fun noOptionChangeIsAskedBeforeTheOptionsAreRead() {
-        val viewModel = viewModel()
+        val viewModel = updateViewModel()
 
         viewModel.setUpdateOption(SubscriptionUpdateOption.UPDATE, true)
 
@@ -539,7 +548,7 @@ class SubscriptionsViewModelTest {
 
     @Test
     fun theOptionsAreReadOnceWhatTheScreenAskedToStoreOfThemIsStored() {
-        val viewModel = viewModel()
+        val viewModel = updateViewModel()
         viewModel.loadUpdateOptions()
         val gate = CompletableDeferred<Unit>()
         source.optionWriteGate = gate
@@ -573,7 +582,7 @@ class SubscriptionsViewModelTest {
 
     @Test
     fun theStoredUpdateOptionsAreReadOnceTheChangesAskedForAreStored() = runBlocking {
-        val viewModel = viewModel()
+        val viewModel = updateViewModel()
         viewModel.loadUpdateOptions()
         val gate = CompletableDeferred<Unit>()
         source.optionWriteGate = gate
@@ -589,7 +598,7 @@ class SubscriptionsViewModelTest {
 
     @Test
     fun theStoredUpdateOptionsAreTheStoredOnesNotTheShownAfterARefusal() = runBlocking {
-        val viewModel = viewModel()
+        val viewModel = updateViewModel()
         viewModel.loadUpdateOptions()
         val gate = CompletableDeferred<Unit>()
         source.optionWriteGate = gate

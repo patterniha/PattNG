@@ -7,7 +7,7 @@ import com.v2ray.ang.dto.ByName
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.RulesetItem
 import com.v2ray.ang.enums.EConfigType
-import com.v2ray.ang.ui.base.EditorOutcome
+import com.v2ray.ang.vm.EditorOutcome
 import com.v2ray.ang.ui.server.FakeProfileNames
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +23,11 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
+import com.v2ray.ang.vm.RoutingEditSource
+import com.v2ray.ang.vm.RoutingEditViewModel
+import com.v2ray.ang.vm.RuleOpening
+import com.v2ray.ang.vm.openedRule
+import com.v2ray.ang.vm.storedAt
 
 class RoutingEditViewModelTest {
 
