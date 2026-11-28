@@ -1,16 +1,24 @@
 package com.v2ray.ang.ui.userasset
 
 import android.app.Application
+import com.tencent.mmkv.MMKV
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.entities.AssetUrlCache
 import com.v2ray.ang.dto.entities.AssetUrlItem
+import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.vm.UserAssetViewModel
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
+import org.mockito.MockMakers
+import org.mockito.Mockito
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.mockStatic
+import org.mockito.kotlin.any
+import org.mockito.kotlin.whenever
 import java.io.File
 import java.nio.file.Files
 
@@ -109,6 +117,29 @@ class UserAssetViewModelTest {
             assertEquals(null, viewModel.uiState.value.downloadingItem)
         } finally {
             dir.deleteRecursively()
+        }
+    }
+
+    companion object {
+        /**
+         * PattNG: the settings storage as a subclass-mocked handle, as CoreOutboundBuilderTest makes one. The view model
+         * reads the geo files source as it is made, and MMKV.initialize never runs in unit tests, so that the read threw
+         * unless a test class that binds the storage happened to run first. The handle answers every read with the default
+         * passed to it, as an empty store does, and as those of CoreOutboundBuilderTest and CoreConfigManagerTest do:
+         * whichever of the three binds the storage first, the others read the same.
+         */
+        private val settings: MMKV = Mockito.mock(MMKV::class.java, Mockito.withSettings().mockMaker(MockMakers.SUBCLASS))
+
+        @BeforeAll
+        @JvmStatic
+        fun initializeSettingsStorage() {
+            // The storages of MmkvManager are lazy: the static mock must stand when the settings one is first read.
+            mockStatic(MMKV::class.java).use {
+                it.`when`<MMKV> { MMKV.mmkvWithID("SETTING", MMKV.MULTI_PROCESS_MODE) }.thenReturn(settings)
+                MmkvManager.decodeSettingsBool("test-initialize", false)
+            }
+            whenever(settings.decodeBool(any(), any())).thenAnswer { it.getArgument<Boolean>(1) }
+            whenever(settings.decodeString(any(), any<String>())).thenAnswer { it.getArgument<String?>(1) }
         }
     }
 }
