@@ -1,6 +1,7 @@
 package com.v2ray.ang.ui.mobile.main
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
@@ -46,10 +47,25 @@ import com.v2ray.ang.ui.mobile.main.component.MainDestination
 import com.v2ray.ang.ui.mobile.main.component.MainScreen
 import com.v2ray.ang.ui.mobile.SubSettingActivity
 import com.v2ray.ang.ui.mobile.UserAssetActivity
+import com.v2ray.ang.ui.tv.main.TvMainActivity
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 
 open class MainActivity : HelperBaseComponentActivity() {
+
+    /** PattNG: whether this screen hands over to the TV screen, see [televisionDestination]. */
+    private var forwardingToTv = false
+
+    /**
+     * PattNG: the TV screen, when the phone's main screen opens on a TV, as from the notification, after an import or
+     * from the scanner shortcut (upstream opens it from the TV launcher alone), with the intent's extras, so that an
+     * import's refresh (EXTRA_REFRESH_AFTER_IMPORT) reaches it too; null on other devices, and for [TvMainActivity].
+     */
+    private fun televisionDestination(): Intent? {
+        if (this is TvMainActivity) return null
+        val isTelevision = resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK == Configuration.UI_MODE_TYPE_TELEVISION
+        return if (isTelevision) Intent(this, TvMainActivity::class.java).putExtras(intent) else null
+    }
 
     protected val mainViewModel: MainViewModel by viewModels {
         MainViewModel.Factory(application)
@@ -88,7 +104,14 @@ open class MainActivity : HelperBaseComponentActivity() {
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val destination = televisionDestination()
+        forwardingToTv = destination != null
         super.onCreate(savedInstanceState)
+        if (destination != null) {
+            startActivity(destination)
+            finish()
+            return
+        }
         mainViewModel.onAction(MainAction.Initialize)
 
         checkAndRequestPermission(PermissionType.POST_NOTIFICATIONS) {}
@@ -109,6 +132,7 @@ open class MainActivity : HelperBaseComponentActivity() {
 
     @Composable
     override fun ScreenContent() {
+        if (forwardingToTv) return
         BackHandler { moveTaskToBack(false) }
         MainContent(mainViewModel, ::handleMainAction, ::navigateTo)
     }
