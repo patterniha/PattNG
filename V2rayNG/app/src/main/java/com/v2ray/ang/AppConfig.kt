@@ -439,7 +439,7 @@ object AppConfig {
     )
 
     val GEO_FILES_SOURCES = arrayListOf(
-        "Chocolate4U/Iran-v2ray-rules",
+        "FDeghy/Iran-v2ray-rules",
         "Loyalsoldier/v2ray-rules-dat",
         "runetfreedom/russia-v2ray-rules-dat"
     )
