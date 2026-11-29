@@ -491,7 +491,7 @@ class CoreConfigManagerTest {
          * are native, which the default inline mock maker cannot stand in for, and MMKV.initialize never runs in unit
          * tests. configureDns reads its DNS settings as strings, which this handle, and those of the other tests that
          * bind the storage first, answer with null, so that their defaults apply; and three switches, all off by default,
-         * which this handle answers with their defaults and an unstubbed one of another test with false as well.
+         * which this handle answers with their defaults, as do those of the other tests.
          */
         private val settings: MMKV = Mockito.mock(MMKV::class.java, Mockito.withSettings().mockMaker(MockMakers.SUBCLASS))
 

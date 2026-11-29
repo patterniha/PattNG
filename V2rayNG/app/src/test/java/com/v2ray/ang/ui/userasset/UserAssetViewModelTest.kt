@@ -125,8 +125,8 @@ class UserAssetViewModelTest {
          * PattNG: the settings storage as a subclass-mocked handle, as CoreOutboundBuilderTest makes one. The view model
          * reads the geo files source as it is made, and MMKV.initialize never runs in unit tests, so that the read threw
          * unless a test class that binds the storage happened to run first. The handle answers every read with the default
-         * passed to it, as an empty store does, and as those of CoreOutboundBuilderTest and CoreConfigManagerTest do:
-         * whichever of the three binds the storage first, the others read the same.
+         * passed to it, as an empty store does, and as those of CoreOutboundBuilderTest, CoreConfigManagerTest and
+         * SubscriptionIndexTest do: whichever binds the storage first, the others read the same.
          */
         private val settings: MMKV = Mockito.mock(MMKV::class.java, Mockito.withSettings().mockMaker(MockMakers.SUBCLASS))
 
