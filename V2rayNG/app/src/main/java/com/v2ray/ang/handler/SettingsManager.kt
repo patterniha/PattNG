@@ -45,6 +45,7 @@ object SettingsManager {
         migrateServerListToSubscriptions()
         migrateHysteria2PinSHA256()
         migrateProxyChainProfileList()
+        migrateGeoFilesSource()
     }
 
     /**
@@ -683,6 +684,21 @@ object SettingsManager {
 
         MmkvManager.encodeSettings(migrationKey, true)
     }
+
+    /**
+     * PattNG: moves the geo files source of Chocolate4U/Iran-v2ray-rules, which the Asset files screen saves once it
+     * is picked there, to FDeghy's fork of it, which took its place in AppConfig.GEO_FILES_SOURCES. Left as it was,
+     * the screen would show the first source of the list as picked while the geo files still came from Chocolate4U's.
+     * Any other source stays. Without a flag, so that a backup restored later moves as well.
+     */
+    private fun migrateGeoFilesSource() {
+        val moved = movedGeoFilesSource(MmkvManager.decodeSettingsString(AppConfig.PREF_GEO_FILES_SOURCES)) ?: return
+        MmkvManager.encodeSettings(AppConfig.PREF_GEO_FILES_SOURCES, moved)
+    }
+
+    /** PattNG: the source a saved geo files source [stored] moves to, see [migrateGeoFilesSource]; null if it stays. */
+    internal fun movedGeoFilesSource(stored: String?): String? =
+        if (stored == "Chocolate4U/Iran-v2ray-rules") "FDeghy/Iran-v2ray-rules" else null
 
     /**
      * Migrates server list from legacy KEY_ANG_CONFIGS to subscription-based storage.
