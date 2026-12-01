@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">v2rayNG</string>
+    <string name="app_name" translatable="false">PattNG</string>
     <string name="app_widget_name">Alternar</string>
     <string name="app_tile_name">Alternar</string>
     <string name="app_tile_first_use">Adicione um perfil no app antes de usar este recurso.</string>
@@ -14,7 +14,7 @@
     <string name="pull_down_to_refresh">Puxe para baixo para atualizar!</string>
 
     <!-- Notifications -->
-    <string name="notification_channel_service">Serviço do v2rayNG</string>
+    <string name="notification_channel_service">Serviço do PattNG</string>
     <string name="notification_channel_subscription_updates">Atualizações de assinaturas</string>
     <string name="notification_channel_connection_checks">Verificações de conexão</string>
     <string name="notification_action_stop_v2ray">Parar</string>
@@ -87,6 +87,12 @@
     <string name="server_lab_stream_security" translatable="false">TLS</string>
     <string name="server_lab_stream_fingerprint">Fingerprint</string>
     <string name="server_lab_stream_alpn" translatable="false">ALPN</string>
+    <string name="server_lab_cipher_suites">Conjuntos de cifras (Cipher Suites)</string>
+    <string name="server_lab_curve_preferences">Preferências de curvas (Curve Preferences)</string>
+    <string name="server_lab_enable_session_resumption">Ativar retomada de sessão (Session Resumption)</string>
+    <string name="toast_cipher_suites_need_unsafe">cipherSuites só se aplicam com o fingerprint unsafe. Escolha unsafe ou limpe cipherSuites.</string>
+    <string name="toast_curve_preferences_need_unsafe">curvePreferences só se aplicam com o fingerprint unsafe. Escolha unsafe ou limpe curvePreferences.</string>
+    <string name="toast_websocket_alpn_http1_only">WebSocket e HTTPUpgrade só se conectam com alpn http/1.1 ou nenhum. Escolha http/1.1 ou deixe o alpn vazio.</string>
     <string name="server_lab_allow_insecure">allowInsecure</string>
     <string name="server_lab_sni" translatable="false">SNI</string>
     <string name="server_lab_address3">endereço</string>
@@ -142,7 +148,19 @@
     <string name="server_lab_xhttp_mode">Modo XHTTP</string>
     <string name="server_lab_xhttp_extra">JSON bruto do XHTTP Extra, formato: { XHTTPObject }</string>
     <string name="server_lab_final_mask">JSON bruto do finalMask, formato: { FinalMaskObject }</string>
+    <string name="preset_replace_title">Substituir %1$s?</string>
+    <string name="preset_replace_message">O valor atual de %1$s não está na lista e será perdido. Substituí-lo por %2$s?</string>
+    <string name="preset_action_replace">Substituir</string>
+    <string name="preset_default">padrão</string>
+    <string name="acc_choose_preset">Escolher um valor predefinido de %1$s</string>
+    <string name="server_lab_dial_mode" translatable="false">dialMode</string>
+    <string name="server_lab_tcp_user_timeout" translatable="false">tcpUserTimeout</string>
+    <string name="server_hint_tcp_user_timeout">Milissegundos (ex.: 10000). Vazio = padrão do sistema.</string>
     <string name="server_lab_ech_config_list" translatable="false">echConfigList</string>
+    <string name="server_lab_ech_outbound">JSON bruto do echOutbound, formato: { OutboundObject }</string>
+    <string name="toast_ech_outbound_needs_ech_config_list">echOutbound requer echConfigList</string>
+    <string name="toast_ech_outbound_invalid_tag">echOutbound precisa de uma \"tag\" que não esteja vazia, não seja direct nem block e não comece com proxy</string>
+    <string name="toast_ech_outbound_tag_conflict">A tag \"%1$s\" do echOutbound já é usada por outra saída</string>
     <string name="server_lab_verify_peer_cert_by_name">Verificar certificado do peer pelo nome</string>
     <string name="server_lab_pinned_ca256">Fingerprint do certificado (SHA-256)</string>
     <string name="server_lab_browser_dialer">Ativar Browser Dialer</string>
@@ -263,6 +281,7 @@
     <string name="toast_warning_pref_proxysharing_short">Permitir conexões da LAN. Certifique-se de estar em uma rede confiável</string>
 
     <string name="title_pref_socks_port">Porta do proxy local</string>
+    <string name="title_pref_aether_listen_port">Porta de escuta do Aether</string>
     <string name="title_pref_enable_local_proxy">Ativar proxy local</string>
     <string name="summary_pref_enable_local_proxy">Quando desativado, nenhum proxy SOCKS fica disponível, então atualizações de assinatura e ações semelhantes não podem usar o proxy</string>
     <string name="title_pref_socks_enable_udp" translatable="false">SOCKS5 UDP</string>
@@ -303,6 +322,7 @@
     <string name="title_oss_license">Licenças de código aberto</string>
     <string name="title_translators">Tradutores</string>
     <string name="title_tg_channel">Canal do Telegram</string>
+    <string name="title_donate">Doar</string>
 
     <string name="title_pref_promotion">Promoção</string>
 
@@ -345,6 +365,9 @@
     <string name="sub_setting_user_agent" translatable="false">User Agent</string>
     <string name="sub_setting_request_headers">Cabeçalhos da requisição (formato JSON)</string>
     <string name="sub_setting_filter">Filtro de observações (expressão regular)</string>
+    <string name="sub_setting_override_address">Substituir endereço</string>
+    <string name="sub_setting_override_port">Substituir porta</string>
+    <string name="sub_setting_override_tip">Deixe vazio para manter o valor da assinatura</string>
     <string name="sub_setting_enable">Ativar atualização</string>
     <string name="sub_auto_update">Ativar atualização automática</string>
     <string name="sub_allow_insecure_url">Permitir endereço HTTP inseguro</string>
@@ -354,6 +377,7 @@
     <string name="sub_setting_entry_proxy_tip">O proxy selecionado é adicionado antes de cada perfil desta assinatura como o elo de entrada na cadeia de proxy desse perfil.</string>
     <string name="sub_setting_exit_proxy_tip">O proxy selecionado é adicionado após cada perfil desta assinatura como o elo de saída na cadeia de proxy desse perfil.</string>
     <string name="toast_invalid_update_interval">Intervalo de atualização inválido. O mínimo é 15 minutos.</string>
+    <string name="toast_invalid_override_port">Porta de substituição inválida. Use um valor de 1 a 65535.</string>
     <string name="title_sub_update">Atualizar assinatura</string>
     <string name="title_ping_all_server">Testar latências TCP (TCPing)</string>
     <string name="title_real_ping_all_server">Testar latências reais</string>
@@ -422,12 +446,6 @@
 
     <string name="import_subscription_success">Assinatura importada com sucesso</string>
     <string name="import_subscription_failure">Falha ao importar a assinatura</string>
-    <string name="title_fragment_settings">Configurações de Fragment</string>
-    <string name="title_pref_fragment_packets">Pacotes do Fragment</string>
-    <string name="title_pref_fragment_length">Comprimento do Fragment (mín-máx)</string>
-    <string name="title_pref_fragment_interval">Intervalo do Fragment (mín-máx)</string>
-    <string name="title_pref_fragment_enabled">Ativar Fragment</string>
-    <string name="title_pref_fragment_maxsplit">Divisão máxima do Fragment</string>
     <string name="title_observatory_settings">Configurações do Observatory</string>
     <string name="title_pref_observatory_least_ping_interval">Intervalo de leastPing</string>
     <string name="title_pref_observatory_least_load_interval">Intervalo de leastLoad</string>
@@ -436,6 +454,8 @@
     <string name="title_pref_observatory_least_load_timeout">Tempo limite do leastLoad</string>
     <string name="toast_invalid_observatory_duration">Duração inválida. Use um valor como 3m ou 30s.</string>
     <string name="toast_invalid_observatory_sampling">Amostragem inválida. Use um número positivo.</string>
+    <string name="toast_invalid_aether_listen_port">Use uma porta de 1024 a 65532 para a porta de escuta do Aether</string>
+    <string name="toast_aether_listen_port_local_proxy">A porta de escuta do Aether e as três portas seguintes não podem incluir a porta do proxy local</string>
 
     <string name="update_check_for_update">Verificar atualização</string>
     <string name="update_already_latest_version">Você já está na versão mais recente</string>
@@ -455,7 +475,6 @@
     <string name="server_proxy_chain_member_unselected">Selecione um membro</string>
     <string name="server_proxy_chain_members_unselected">Selecione um membro para cada linha da cadeia</string>
     <string name="server_proxy_chain_members_insufficient">Membros insuficientes</string>
-    <string name="server_proxy_chain_members_invalid">Membros da cadeia inválidos: %1$s</string>
 
     <!-- BackupActivity -->
     <string name="title_configuration_backup_restore">Backup &amp; Restauração</string>
@@ -537,6 +556,7 @@
     <string name="acc_download_file">Baixar arquivos de recurso</string>
     <string name="acc_qr_code">QR code</string>
     <string name="acc_copy_log">Copiar log</string>
+    <string name="acc_copy_address">Copiar endereço de %1$s</string>
     <string name="acc_clear_log">Limpar log</string>
     <string name="acc_add_rule">Adicionar regra de roteamento</string>
     <string name="acc_start">Iniciar serviço</string>
@@ -571,6 +591,219 @@
     <string name="tasker_blurb_stop">Parar %1$s</string>
     <string name="connection_test_empty_message">nenhum detalhe disponível</string>
     <string name="value_unknown">desconhecido</string>
+    <string name="aether_lab_protocol">Protocolo</string>
+    <string name="aether_lab_transport">Transporte</string>
+    <string name="aether_lab_masque_sni">SNI do MASQUE</string>
+    <string name="aether_lab_scan_mode">Modo de busca</string>
+    <string name="aether_lab_obfuscation">Ofuscação</string>
+    <string name="aether_lab_ip_version">Versão do IP</string>
+    <string name="aether_lab_exit_final_mask">JSON bruto do finalMask do exit-node, formato: { FinalMaskObject }</string>
+    <string name="aether_lab_exit_tcp_user_timeout" translatable="false">exit-node tcpUserTimeout</string>
+    <string name="aether_exit_node_freedom">freedom (padrão)</string>
+    <string name="label_numbered">%1$s (%2$d)</string>
+    <string name="aether_hint_exit_node">O núcleo se conecta através da saída deste perfil, como através de um salto de uma cadeia de proxy; finalMask, dialMode e tcpUserTimeout abaixo valem apenas para freedom</string>
+    <string name="aether_exit_node_unusable">O perfil de exit-node \"%1$s\" não gera nenhuma saída; escolha outro ou freedom</string>
+    <string name="aether_exit_node_ech_unusable">O echOutbound do perfil de exit-node \"%1$s\" não pode ser usado; corrija-o nesse perfil, escolha outro ou freedom</string>
+    <string name="toast_profile_name_not_found">Nenhum perfil chamado \"%1$s\" foi encontrado</string>
+    <string name="toast_profile_name_duplicate">Foram encontrados dois perfis chamados \"%1$s\"; renomeie um deles</string>
+    <string name="toast_profile_no_server">O perfil \"%1$s\" não tem endereço de servidor, então uma cadeia de proxy não pode passar por ele</string>
+    <string name="toast_profile_group_not_fallback">\"%1$s\" é um grupo de políticas, e um grupo de políticas não pode ser uma saída de fallback; escolha outro perfil</string>
+    <string name="toast_profile_group_not_hop">\"%1$s\" é um grupo de políticas, então uma cadeia de proxy não pode passar por ele; escolha outro perfil</string>
+    <string name="toast_profile_chain_not_hop">\"%1$s\" é uma cadeia de proxy, então outra cadeia de proxy não pode passar por ela; escolha outro perfil</string>
+    <string name="toast_profile_custom_not_hop">\"%1$s\" é uma configuração personalizada, então uma cadeia de proxy não pode passar por ela; escolha outro perfil</string>
+    <string name="toast_profile_custom_not_fallback">\"%1$s\" é uma configuração personalizada, e uma configuração personalizada não pode ser uma saída de fallback; escolha outro perfil</string>
+    <string name="aether_keys_hint_fragment">Envia o ClientHello das chamadas à API do WARP em partes, para redes que filtram o nome da API</string>
+    <string name="aether_lab_fragment">Fragmentar ClientHello</string>
+    <string name="aether_lab_fragment_size">Tamanho do fragmento (bytes)</string>
+    <string name="aether_lab_fragment_delay">Atraso do fragmento (ms)</string>
+    <string name="aether_lab_wiw_outer">Salto externo</string>
+    <string name="aether_lab_wiw_inner">Salto interno</string>
+    <string name="aether_hint_endpoint">Deixe em branco para buscar</string>
+    <string name="aether_hint_gool_peer">Deixe em branco para usar o endpoint que o WARP atribui</string>
+    <string name="aether_action_scan">Buscar um endpoint</string>
+    <string name="aether_action_scanning">Buscando…</string>
+    <string name="aether_scan_success">Endpoint encontrado</string>
+    <string name="aether_scan_failed">Nenhum endpoint encontrado</string>
+    <string name="aether_invalid_endpoint">Use um endereço IP e uma porta, ou deixe o endereço vazio para buscar</string>
+    <string name="aether_invalid_hop">Informe um endereço e uma porta, como 162.159.192.1:2408</string>
+    <string name="aether_same_hop">Os dois saltos devem ter endereços diferentes</string>
+    <string name="aether_invalid_fragment">Use um número ou um intervalo como 16-32: tamanho de 1–4096 bytes, atraso de 0–1000 ms</string>
+    <string name="aether_listen_port_taken">A porta %1$d, na qual o núcleo Aether escuta, está ocupada por uma entrada da configuração, como o proxy local ou a porta três acima da porta de escuta do Aether; altere a porta de escuta do Aether nas configurações ou as portas do comando</string>
+    <string name="aether_secondary_port_taken">Uma entrada desta configuração já escuta na porta %1$d, três acima da porta de escuta do Aether, pela qual o núcleo Aether faz suas conexões de saída; altere a porta de escuta do Aether nas configurações</string>
+    <string name="aether_listen_port_in_use">A porta %1$d, na qual o núcleo Aether escuta, está em uso por outro app; altere a porta de escuta do Aether nas configurações ou as portas do comando</string>
+    <string name="aether_secondary_port_in_use">A porta %1$d, três acima da porta de escuta do Aether, que o Xray abre para as conexões de saída do núcleo Aether, está em uso por outro app; altere a porta de escuta do Aether nas configurações</string>
+    <string name="aether_listen_port_invalid">O comando do Aether manda o núcleo escutar em %1$d, que não é uma porta (1 a 65535); altere as portas do comando</string>
+    <string name="aether_listen_address_invalid">O comando do Aether dá a %1$s um endereço que o núcleo não aceita; informe um endereço IP seguido de uma porta, como 127.0.0.1:20808</string>
+    <string name="aether_listen_address_unreachable">O comando do Aether dá a %1$s um endereço ao qual o app não se conecta: o app se conecta ao núcleo em 127.0.0.1, então informe 127.0.0.1, ou 0.0.0.0 para todos os endereços, seguido de uma porta</string>
+    <string name="aether_listen_port_shared">O comando do Aether manda o núcleo escutar em %1$d com dois de seus listeners (um listener que o comando omite continua escutando: aquele que o app usa na porta de escuta do Aether, e qualquer outro na porta padrão do núcleo, 1819, 1820 ou 1821); dê a cada listener uma porta própria</string>
+    <string name="aether_lab_psiphon">Psiphon</string>
+    <string name="aether_lab_psiphon_mode">Conexão do Psiphon</string>
+    <string name="aether_lab_psiphon_cdn_ips">IPs de fronting via CDN</string>
+    <string name="aether_lab_psiphon_cdn_sni">Nomes de servidor de fronting via CDN</string>
+    <string name="aether_hint_psiphon_list">Separados por vírgula; deixe em branco para usar a lista embutida</string>
+    <string name="aether_lab_psiphon_region">País de saída</string>
+    <string name="aether_psiphon_region_any">Qualquer país</string>
+    <string name="aether_lab_psiphon_bundled_list">Começar pela lista de servidores incluída</string>
+    <string name="aether_hint_psiphon_bundled_list">Ativado: o Psiphon se conecta de imediato aos servidores de psiphon_servers.dat e só baixa uma lista nova quando eles falham. Desativado: ele baixa uma lista nova antes da primeira conexão, então a lista precisa estar acessível, como fica por trás do WARP</string>
+    <string name="aether_action_clear_psiphon">Limpar dados do Psiphon</string>
+    <string name="aether_hint_clear_psiphon">Esquece os servidores que o Psiphon aprendeu e as listas que ele baixou. Na próxima inicialização, ele começa de novo pela lista incluída, ou por um novo download quando a chave acima está desativada</string>
+    <string name="aether_log_psiphon_cleared">Dados do Psiphon limpos</string>
+    <string name="aether_log_psiphon_clear_failed">Não foi possível limpar os dados do Psiphon</string>
+    <string name="aether_psiphon_clear_blocked">Desconecte o perfil Aether antes de limpar os dados do Psiphon; a conexão em andamento os utiliza</string>
+    <string name="aether_psiphon_unavailable">Esta versão não inclui o cliente Psiphon, então um perfil com Psiphon não pode se conectar</string>
+    <string name="aether_psiphon_needs_masque">Psiphon → WARP funciona apenas com o protocolo MASQUE</string>
+    <string name="aether_next_port_taken">Com Tor ou Psiphon no caminho, o núcleo também usa as portas seguintes à porta de escuta do Aether, e nenhuma delas pode ser a porta do proxy local do app; altere a porta de escuta do Aether nas configurações</string>
+    <string name="aether_lab_tor">Tor</string>
+    <string name="aether_lab_tor_bridges">Pontes (bridges)</string>
+    <string name="aether_lab_tor_bridge_lines">Linhas de ponte</string>
+    <string name="aether_hint_tor_bridge_lines">Uma por linha, como no torrc: obfs4 1.2.3.4:443 FINGERPRINT cert=… iat-mode=0</string>
+    <string name="aether_tor_transports_unavailable">Esta versão não tem pluggable transports, então as pontes do Tor não podem ser usadas; o Tor só se conecta onde não está bloqueado</string>
+    <string name="aether_tor_needs_masque">Tor → WARP funciona apenas com o protocolo MASQUE</string>
+    <string name="aether_tor_psiphon_conflict">Tor e Psiphon só funcionam juntos com um dentro do túnel e o outro em volta dele</string>
+    <string name="aether_tor_bridges_missing">Informe pelo menos uma linha de ponte ou escolha outra configuração de pontes</string>
+    <string name="aether_lab_ech">Encrypted Client Hello</string>
+    <string name="aether_hint_ech">Oculta o nome do servidor no handshake do MASQUE; sem uma chave utilizável, o Aether não se conecta</string>
+    <string name="aether_lab_ech_dns">DNS do ECH</string>
+    <string name="aether_lab_ech_domain">Domínio do ECH</string>
+    <string name="aether_invalid_ech_dns">O DNS do ECH deve ser udp://IP, tcp://IP ou o endereço https:// de um servidor DNS-over-HTTPS</string>
+    <string name="aether_invalid_ech_domain">O domínio do ECH deve ser um nome de domínio, como cloudflare-ech.com</string>
+    <string name="aether_invalid_masque_sni">O SNI do MASQUE deve ser um nome de domínio, como www.cloudflare.com</string>
+    <string name="aether_lab_dns">DNS dentro do túnel</string>
+    <string name="aether_hint_dns">Separados por vírgula; deixe em branco para usar 1.1.1.1 e 1.0.0.1</string>
+    <string name="aether_invalid_dns">Informe endereços de resolvedores, como 1.1.1.1 ou 10.0.0.1:5353, separados por vírgulas</string>
+    <string name="aether_lab_exit_loc">Local de saída</string>
+    <string name="aether_hint_exit_loc">DE,SE permite apenas esses; !IR,RU recusa esses; em branco aceita qualquer um</string>
+    <string name="aether_invalid_exit_loc">Informe códigos de país de duas letras separados por vírgulas, com um ! no início para recusá-los</string>
+    <string name="aether_lab_tor_relays">Fontes de pontes</string>
+    <string name="aether_lab_other_settings">Outras configurações</string>
+    <string name="aether_lab_command">Comando do Aether</string>
+    <string name="aether_command_custom">Editado manualmente: este comando é executado como está escrito, e as configurações acima não são aplicadas, exceto as configurações do Xray-core</string>
+    <string name="aether_action_use_settings">Usar as configurações</string>
+    <string name="aether_invalid_command">O comando precisa trazer argumentos para o núcleo Aether, com a porta em que ele escuta depois de --bind</string>
+    <string name="aether_unsupported_abi">O núcleo Aether não está disponível para este dispositivo</string>
+    <string name="aether_core_stopped">O núcleo Aether parou de funcionar</string>
+    <string name="aether_core_stopped_no_ech_key">O núcleo Aether parou: o ECH está ativado, mas nenhuma chave ECH utilizável foi encontrada. Sem ela, o nome do servidor teria sido enviado sem criptografia.</string>
+    <string name="aether_core_stopped_chain_ended">O Tor ou o Psiphon dentro do túnel Aether terminou, então a conexão foi interrompida: %1$s</string>
+    <string name="aether_core_connecting">O núcleo Aether ainda está se conectando</string>
+    <string name="menu_item_import_config_manually_aether">Adicionar configuração Aether manualmente</string>
+    <string name="aether_action_renew_key">Obter novas chaves WARP…</string>
+    <string name="aether_action_renewing_key">Obtendo novas chaves WARP…</string>
+    <string name="aether_log_title">Log</string>
+    <string name="aether_log_empty">Os resultados da busca e o estado das chaves WARP aparecem aqui</string>
+    <string name="aether_log_scan_started">Buscando um endpoint…</string>
+    <string name="aether_log_scan_found">Encontrado: %1$s</string>
+    <string name="aether_log_scan_found_hops">Encontrados o salto externo %1$s e o salto interno %2$s</string>
+    <string name="aether_log_scan_cancelled">Busca cancelada</string>
+    <string name="aether_log_key_renewing">Registrando novas chaves WARP; as chaves em uso permanecem até que todas as novas estejam prontas…</string>
+    <string name="aether_log_key_renewed">As novas chaves WARP estão prontas e serão usadas a partir da próxima conexão</string>
+    <string name="aether_log_key_renew_failed">O registro das novas chaves WARP falhou; as chaves atuais foram mantidas</string>
+    <string name="aether_log_key_renew_cancelled">Obtenção de novas chaves WARP cancelada</string>
+    <string name="aether_log_masque_key_ready">Chave MASQUE: dispositivo %1$s, IPv4 %2$s, IPv6 %3$s</string>
+    <string name="aether_log_masque_key_missing">Chave MASQUE: nenhuma ainda; uma será registrada na primeira busca ou conexão</string>
+    <string name="aether_log_wireguard_key_ready">Chave WireGuard: dispositivo %1$s, IPv4 %2$s, IPv6 %3$s</string>
+    <string name="aether_log_wireguard_key_missing">Chave WireGuard: nenhuma ainda; uma será registrada na primeira busca ou conexão</string>
+    <string name="aether_log_outer_key_ready">Chave do salto externo: dispositivo %1$s, IPv4 %2$s, IPv6 %3$s</string>
+    <string name="aether_log_outer_key_missing">Chave do salto externo: nenhuma ainda; uma será registrada na primeira busca ou conexão</string>
+    <string name="aether_log_inner_key_ready">Chave do salto interno: dispositivo %1$s, IPv4 %2$s, IPv6 %3$s</string>
+    <string name="aether_log_inner_key_missing">Chave do salto interno: nenhuma ainda; uma será registrada na primeira busca ou conexão</string>
+    <string name="aether_log_wireguard_inner_key_ready">Chave WireGuard do salto interno: dispositivo %1$s, IPv4 %2$s, IPv6 %3$s</string>
+    <string name="aether_log_wireguard_inner_key_missing">Chave WireGuard do salto interno: nenhuma ainda; uma será registrada na primeira busca ou conexão</string>
+    <string name="aether_log_masque_inner_key_ready">Chave MASQUE do salto interno: dispositivo %1$s, IPv4 %2$s, IPv6 %3$s</string>
+    <string name="aether_log_masque_inner_key_missing">Chave MASQUE do salto interno: nenhuma ainda; uma será registrada na primeira busca ou conexão</string>
+    <string name="aether_log_gool_key_ready">Chave WireGuard sobre MASQUE: dispositivo %1$s, IPv4 %2$s, IPv6 %3$s</string>
+    <string name="aether_log_gool_key_missing">Chave WireGuard sobre MASQUE: nenhuma ainda; uma será registrada na primeira busca ou conexão</string>
+    <string name="aether_renew_blocked">Desconecte o perfil Aether antes de obter estas chaves; a conexão em andamento as utiliza</string>
+    <string name="aether_action_get_keys">Obter novas chaves WARP</string>
+    <string name="aether_keys_lab_kind">Obter novas chaves para</string>
+    <string name="aether_keys_kind_all">Todas</string>
+    <string name="aether_keys_lab_enroll_address">Endereço da API</string>
+    <string name="aether_keys_hint_ech">Oculta o nome do servidor nas chamadas à API do WARP; sem uma chave ECH utilizável, nenhuma chave WARP é solicitada</string>
+    <string name="aether_lab_fingerprint">Fingerprint</string>
+    <string name="aether_keys_invalid_enroll_address">O endereço da API deve ser um endereço IP ou um nome de domínio, com ou sem porta, como 188.114.97.6:443 ou [2606:4700::1]:8443</string>
+    <string name="aether_keys_lab_api_sni">Nome do servidor da API (SNI)</string>
+    <string name="aether_keys_lab_api_host">Host da API</string>
+    <string name="aether_keys_hint_enroll_address">Deixe em branco para usar o endereço do nome do servidor da API</string>
+    <string name="aether_keys_hint_api_sni">Deixe em branco para usar o host da API</string>
+    <string name="aether_keys_hint_api_host">Deixe em branco para usar api.devices.cloudflare.com e, se não houver resposta e o nome do servidor também estiver em branco, api.cloudflareclient.com. A Cloudflare recusa um nome de servidor diferente do host</string>
+    <string name="aether_keys_invalid_api_sni">O nome do servidor da API deve ser um nome de domínio, como api.devices.cloudflare.com</string>
+    <string name="aether_keys_invalid_api_host">O host da API deve ser um nome de domínio, como api.devices.cloudflare.com</string>
+    <string name="aether_keys_invalid_command">O comando precisa registrar chaves: --register seguido de all, wg, masque, mim, gool-classic (WARP-in-WARP) ou gool (WireGuard sobre MASQUE)</string>
+    <string name="aether_keys_log_empty">A saída do núcleo e as chaves WARP aparecem aqui</string>
+    <string name="aether_scan_blocked">Desconecte o perfil Aether antes de buscar; uma busca abriria um segundo túnel com a chave da conexão em andamento</string>
+    <string name="aether_keys_missing">Você não tem a chave WARP necessária; obtenha-a primeiro</string>
+    <string name="aether_action_save_anyway">Salvar mesmo assim</string>
+    <string name="aether_action_scan_anyway">Buscar mesmo assim</string>
+    <string name="aether_chain_one_profile">Uma cadeia de proxy só pode ter um perfil Aether</string>
+    <string name="aether_exit_node_name_taken">Um perfil chamado exit-node é usado pelo roteamento aqui, e exit-node é o nome da saída pela qual o núcleo Aether faz suas conexões; renomeie esse perfil</string>
+    <string name="aether_chain_hop_missing">O salto pelo qual o perfil Aether desta cadeia de proxy faz suas conexões não pôde ser criado, e o núcleo Aether acessaria a internet sem ele</string>
+    <string name="config_main_outbound_missing">O perfil selecionado não pôde ser criado, e todo o tráfego acessaria a internet diretamente sem ele; verifique as configurações dele</string>
+    <string name="config_routing_target_unbuilt">O perfil \"%1$s\", para o qual uma regra de roteamento envia tráfego, não pôde ser criado; corrija-o ou desative as regras que o usam</string>
+    <string name="config_group_fallback_unbuilt">O perfil \"%1$s\", usado como fallback por um grupo de políticas, não pôde ser criado; corrija-o ou escolha outra saída de fallback para o grupo</string>
+    <string name="aether_config_single_profile">Uma configuração só pode usar um perfil Aether</string>
+    <string name="aether_config_two_exits">Um núcleo Aether teria que sair de duas formas aqui: o mesmo túnel é usado sozinho e atrás de um salto de uma cadeia de proxy, atrás de dois saltos diferentes, ou com duas configurações de exit-node diferentes</string>
+    <string name="aether_custom_no_outbound">Nenhuma saída SOCKS da configuração se conecta a %1$s:%2$d, onde o comando do Aether escuta</string>
+    <string name="aether_custom_exit_node_selected">Um balanceador ou um observatório desta configuração escolhe as saídas cujas tags começam com %1$s, o que incluiria exit-node, a saída pela qual o núcleo Aether faz suas conexões; altere esse seletor</string>
+    <string name="aether_custom_invalid_command">aetherCommand precisa ser a linha de comando do núcleo Aether, como texto, com o endereço em que ele escuta depois de --bind: %1$s</string>
+    <string name="title_aether_core">Núcleo Aether</string>
+    <string name="summary_aether_core">Cliente WARP da CluvexStudio, incluído sob a licença AGPL-3.0. Toque para abrir o código-fonte.</string>
+    <string-array name="aether_scan_entries">
+        <item>Turbo</item>
+        <item>Equilibrado</item>
+        <item>Minucioso</item>
+        <item>Verificado</item>
+        <item>Blindado</item>
+    </string-array>
+    <string-array name="aether_psiphon_entries">
+        <item>Desativado</item>
+        <item>WARP → Psiphon</item>
+        <item>Psiphon → WARP</item>
+        <item>Apenas Psiphon</item>
+    </string-array>
+    <string name="aether_lab_psiphon_cdn_sets">Listas de servidores de borda da CDN para a busca</string>
+    <string name="aether_hint_psiphon_cdn_sets">Quais das listas de servidores de borda embutidas no Psiphon a busca de fronting testa. Nenhuma marcada significa todas; junto com IPs próprios, elas são testadas depois deles</string>
+    <string name="aether_psiphon_cdn_sets_all">Todas as listas embutidas no Psiphon</string>
+    <string-array name="aether_psiphon_cdn_set_entries">
+        <item>Cloudflare</item>
+        <item>Fastly</item>
+        <item>CloudFront</item>
+        <item>Akamai (lista do Psiphon)</item>
+        <item>Bunny (lista do Psiphon)</item>
+        <item>Vercel</item>
+        <item>GitHub</item>
+        <item>Bordas de fronting selecionadas</item>
+        <item>Substituições antigas do Android</item>
+    </string-array>
+    <string-array name="aether_psiphon_mode_entries">
+        <item>Automática</item>
+        <item>Apenas fronting via CDN</item>
+        <item>Apenas direta</item>
+    </string-array>
+    <string-array name="aether_tor_entries">
+        <item>Desativado</item>
+        <item>WARP → Tor</item>
+        <item>Tor → WARP</item>
+        <item>Apenas Tor</item>
+    </string-array>
+    <string-array name="aether_tor_bridges_entries">
+        <item>Quando o Tor estiver bloqueado</item>
+        <item>Desde o início</item>
+        <item>Nunca</item>
+        <item>Minhas próprias linhas de ponte</item>
+    </string-array>
+    <string-array name="aether_tor_relays_entries">
+        <item>bridgedb e relays públicos</item>
+        <item>Apenas relays públicos</item>
+        <item>Apenas bridgedb</item>
+    </string-array>
+    <string-array name="aether_obfuscation_entries">
+        <item>Automática</item>
+        <item>Desativada</item>
+        <item>Leve</item>
+        <item>Firewall</item>
+        <item>Equilibrada</item>
+        <item>GFW</item>
+        <item>Agressiva</item>
+    </string-array>
     <string name="sub_info_open_support">Abrir link de suporte</string>
     <string name="sub_info_open_page">Abrir página da assinatura</string>
     <string name="sub_info_traffic" translatable="false">%1$s / %2$s</string>
