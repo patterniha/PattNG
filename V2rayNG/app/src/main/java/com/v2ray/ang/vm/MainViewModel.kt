@@ -818,7 +818,14 @@ class MainViewModel(
                 try {
                     sortByTestResultsInternal()
                     cacheMutex.withLock { groupDataCache.clear() }
-                    setupGroupTab(forceRefresh = true)
+                    setupGroupTab(forceRefresh = true).join()
+                    val selectedGroup = uiState.value.selectedGroupId
+                    // PattNG: a GroupReading, only looked at here and not shown, see updateGroupUi
+                    val firstServer = loadGroup(selectedGroup).servers.firstOrNull()?.guid
+                    if (firstServer != null) {
+                        val target = LocateTarget(selectedGroup, firstServer)
+                        _uiState.update { it.copy(locateTarget = target) }
+                    }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (e: Exception) {
