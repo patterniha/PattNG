@@ -8,6 +8,7 @@ import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.dto.entities.SubscriptionUsageInfo
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.util.JsonUtil
+import com.v2ray.ang.util.LogUtil
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -734,12 +735,22 @@ class SubscriptionIndexTest {
         tested("p1", 100)
         doReturn(false).whenever(affiliations).encode(any<String>(), any<String>())
 
-        mockStatic(Log::class.java).use { log ->
-            MmkvManager.encodeServerTestDelayMillis("p2", 120)
-            MmkvManager.clearAllTestDelayResults(listOf("p1"))
+        // LogUtil keeps one log level for the whole test JVM, and CoreOutboundBuilderXdriveTest turns logging off in it
+        // for the classes after; this test reads the level of the settings again, the default here, and puts the level
+        // it found back after.
+        val logLevel = LogUtil::class.java.getDeclaredField("cachedMinPriority").apply { isAccessible = true }
+        val levelBefore = logLevel.getInt(null)
+        LogUtil.refreshLogLevel()
+        try {
+            mockStatic(Log::class.java).use { log ->
+                MmkvManager.encodeServerTestDelayMillis("p2", 120)
+                MmkvManager.clearAllTestDelayResults(listOf("p1"))
 
-            log.verify { Log.println(eq(Log.ERROR), any(), ArgumentMatchers.contains("refused the test result of profile p2")) }
-            log.verify { Log.println(eq(Log.ERROR), any(), ArgumentMatchers.contains("refused the cleared test result of profile p1")) }
+                log.verify { Log.println(eq(Log.ERROR), any(), ArgumentMatchers.contains("refused the test result of profile p2")) }
+                log.verify { Log.println(eq(Log.ERROR), any(), ArgumentMatchers.contains("refused the cleared test result of profile p1")) }
+            }
+        } finally {
+            logLevel.setInt(null, levelBefore)
         }
         assertEquals(100L, JsonUtil.fromJson(affiliationValues.getValue("p1"), ServerAffiliationInfo::class.java)?.testDelayMillis)
     }
