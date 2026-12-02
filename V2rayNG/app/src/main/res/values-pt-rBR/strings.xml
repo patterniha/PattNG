@@ -809,4 +809,38 @@
     <string name="sub_info_traffic" translatable="false">%1$s / %2$s</string>
     <string name="sub_info_unlimited">Ilimitado</string>
 
+    <string name="card_style_classic">Clássico</string>
+    <string name="card_style_glass">Vidro</string>
+    <string name="home_action_choose_server">Escolher um servidor</string>
+    <string name="home_action_reconnect">Reconectar</string>
+    <string name="home_action_retry">Tentar novamente</string>
+    <string name="home_change_server">Toque para trocar de servidor</string>
+    <string name="home_details_download">Download</string>
+    <string name="home_details_duration">Duração</string>
+    <string name="home_details_ip">IP de saída</string>
+    <string name="home_details_ping">Ping</string>
+    <string name="home_details_test_ping">Testar o ping de novo</string>
+    <string name="home_details_title">Detalhes da conexão</string>
+    <string name="home_details_upload">Upload</string>
+    <string name="home_empty_title">Nenhum servidor selecionado</string>
+    <string name="home_nav_home">Início</string>
+    <string name="home_quick_servers">Servidores</string>
+    <string name="home_quick_subscriptions">Assinaturas</string>
+    <string name="home_slide_to_connect">Deslize para conectar</string>
+    <string name="home_slide_to_disconnect">Deslize para desconectar</string>
+    <string name="home_status_connected">Conectado</string>
+    <string name="home_status_connecting">Conectando…</string>
+    <string name="home_status_error">Falha na conexão</string>
+    <string name="home_status_unexpected">Conexão perdida</string>
+    <string name="home_style_dashboard">Painel</string>
+    <string name="palette_canyon">Canyon</string>
+    <string name="palette_cobalt">Cobalto</string>
+    <string name="palette_default">Padrão</string>
+    <string name="palette_mocha">Mocha</string>
+    <string name="palette_wheat">Trigo</string>
+    <string name="summary_pref_reduce_motion">Menos animações, mais leves. Poupa bateria e ajuda celulares mais antigos.</string>
+    <string name="title_pref_card_style">Estilo dos cartões</string>
+    <string name="title_pref_color_palette">Paleta de cores</string>
+    <string name="title_pref_home_style">Estilo da tela inicial</string>
+    <string name="title_pref_reduce_motion">Reduzir animações</string>
 </resources>
