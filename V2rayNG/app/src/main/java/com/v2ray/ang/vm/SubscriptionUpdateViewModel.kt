@@ -25,9 +25,9 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * PattNG: the update of the subscriptions the update dialog of the main screen and of the subscription list starts, see
- * SubscriptionUpdateDialog: its options are read and stored off the main thread, through [source], and an update goes
- * by them as stored.
+ * PattNG: the updates of the subscriptions the main screen and the subscription list start, and the options and the
+ * subscriptions of the update in the background, which the update dialog shows, see SubscriptionUpdateDialog: read and
+ * stored off the main thread, through [source].
  */
 class SubscriptionUpdateViewModel(
     application: Application,
@@ -40,6 +40,13 @@ class SubscriptionUpdateViewModel(
     /** PattNG: the options of an update of the subscriptions, read off the main thread, see [loadUpdateOptions]; null until then. */
     private val _updateOptions = MutableStateFlow<SubscriptionUpdateOptions?>(null)
     val updateOptions: StateFlow<SubscriptionUpdateOptions?> = _updateOptions.asStateFlow()
+
+    /**
+     * PattNG: the subscriptions an update in the background can take, read off the main thread, see
+     * [loadUpdatableSubscriptions]; null until then.
+     */
+    private val _updatableSubscriptions = MutableStateFlow<List<SubscriptionCache>?>(null)
+    val updatableSubscriptions: StateFlow<List<SubscriptionCache>?> = _updatableSubscriptions.asStateFlow()
 
     /** PattNG: the reads and writes of the update options, off the main thread, one at a time, in the order asked for. */
     private val optionsStorage = Mutex()
@@ -78,6 +85,19 @@ class SubscriptionUpdateViewModel(
     }
 
     /**
+     * The subscriptions an update in the background can take: those that are on and have a URL. PattNG: read off the
+     * main thread and shown, see [updatableSubscriptions], as [storedSubscriptions] reads them, the list's once what it
+     * asked to store before is stored, else as [source] reads them.
+     */
+    fun loadUpdatableSubscriptions(storedSubscriptions: (suspend () -> List<SubscriptionCache>)? = null) {
+        val stored = storedSubscriptions ?: source::loadSubscriptions
+        viewModelScope.launch {
+            _updatableSubscriptions.value = stored()
+                .filter { it.subscription.enabled && it.subscription.url.isNotEmpty() }
+        }
+    }
+
+    /**
      * PattNG: turns the update option [option] on or off, as [value] says: shown at once, and stored so, in its turn,
      * even when the screen closes right after; a change the storage refused is told, see [refused], and the options
      * are read anew.
@@ -102,19 +122,18 @@ class SubscriptionUpdateViewModel(
 
     /**
      * PattNG: the update options as stored once what the dialog asked to store of them is, read off the main thread:
-     * those an update reads, which the options shown differ from while a change is stored, or after one was refused.
+     * those the update service reads, which the options shown differ from while a change is stored, or after one was
+     * refused.
      */
     suspend fun storedUpdateOptions(): SubscriptionUpdateOptions = optionsStorage.withLock { source.loadUpdateOptions() }
 
     /**
-     * Updates the subscriptions as their options say, see [SubscriptionUpdateOptions.kind]: the one of [subId] alone
-     * when given, as its refresh button asks, else all of them; [onLoadingStateChanged] shows the progress of one run
-     * here, and [onUpdated] follows an update. PattNG: by the options as stored, see [storedUpdateOptions], since the
-     * update reads them too; the subscriptions as [storedSubscriptions] reads them, the list's once what it asked to
-     * store before is stored, else as [source] reads them. The update chosen starts, and one run here ends, even when the
-     * screen closes meanwhile, as one started at once did before.
+     * Updates the subscription of [subId] at once, as its refresh button asks, or all of them when null, without tests;
+     * [onLoadingStateChanged] shows the progress of one run here, and [onUpdated] follows an update. PattNG: the
+     * subscriptions as [storedSubscriptions] reads them, the list's once what it asked to store before is stored, else as
+     * [source] reads them. The update ends even when the screen closes meanwhile.
      */
-    fun updateSubscriptions(
+    fun updateSubscriptionsOnly(
         subId: String? = null,
         onLoadingStateChanged: ((Boolean) -> Unit)? = null,
         onUpdated: (() -> Unit)? = null,
@@ -124,24 +143,16 @@ class SubscriptionUpdateViewModel(
         viewModelScope.launch {
             try {
                 val result = withContext(NonCancellable) {
-                    when (storedUpdateOptions().kind) {
-                        // If auto test is enabled, trigger background service for long-running task
-                        SubscriptionUpdateKind.WITH_TESTS -> {
-                            if (startUpdateWithTests(subId, stored)) onUpdated?.invoke()
-                            null
-                        }
-                        // Perform local update with UI loading state
-                        SubscriptionUpdateKind.ONLY -> showingProgress(onLoadingStateChanged) {
-                            withContext(Dispatchers.IO) {
-                                updateConfigs(subId, stored).also {
-                                    // The main screen reloads the configs. Sent from here, the message also goes out when
-                                    // the screen closes before the update ends.
-                                    if (it.configCount > 0) MessageHelper.sendMsg2UI(app, AppConfig.MSG_SERVERS_CHANGED, "")
-                                }
+                    showingProgress(onLoadingStateChanged) {
+                        withContext(Dispatchers.IO) {
+                            updateConfigs(subId, stored).also {
+                                // PattNG: the main screen reloads the configs. Sent from here, the message also goes out
+                                // when the screen closes before the update ends.
+                                if (it.configCount > 0) MessageHelper.sendMsg2UI(app, AppConfig.MSG_SERVERS_CHANGED, "")
                             }
                         }
                     }
-                } ?: return@launch
+                }
 
                 when {
                     result.successCount + result.failureCount + result.skipCount == 0 ->
@@ -178,6 +189,30 @@ class SubscriptionUpdateViewModel(
     }
 
     /**
+     * Has the update service update, then test, the subscriptions of [subIds] in the background, as the update options
+     * say; [onUpdated] follows its start. PattNG: once what the dialog asked to store of the options is stored, since
+     * the service reads them; the start goes out even when the screen closes meanwhile, and a start the system refused,
+     * as from the background, is told rather than said to run.
+     */
+    fun updateSubscriptionsMore(
+        subIds: List<String>? = null,
+        onUpdated: (() -> Unit)? = null
+    ) {
+        if (subIds.isNullOrEmpty()) {
+            onUpdated?.invoke()
+            return
+        }
+
+        viewModelScope.launch {
+            val started = withContext(NonCancellable) {
+                storedUpdateOptions()
+                startUpdateWithTests(subIds)
+            }
+            if (started) onUpdated?.invoke()
+        }
+    }
+
+    /**
      * PattNG: runs [work] while the screen shows its progress line, see [onLoadingStateChanged], counted, so that an
      * update ending, or a start that shows none, does not hide the line of another that runs.
      */
@@ -204,24 +239,12 @@ class SubscriptionUpdateViewModel(
         }
 
     /**
-     * Has the update service update, then test, the subscription of [subId], or else the subscriptions that are on and
-     * have a URL, as [stored] reads them, in the background; whether it started. PattNG: a start the system refused, as
-     * from the background, is told rather than said to run.
+     * Has the update service update, then test, the subscriptions of [subIds] in the background; whether it started.
+     * PattNG: a start the system refused, as from the background, is told rather than said to run.
      */
-    private suspend fun startUpdateWithTests(subId: String?, stored: suspend () -> List<SubscriptionCache>): Boolean {
+    private fun startUpdateWithTests(subIds: List<String>): Boolean {
         SettingsChangeManager.makeSetupGroupTab()
-        // PattNG: read off the main thread.
-        val subIds = if (subId != null) {
-            listOf(subId)
-        } else {
-            stored()
-                .filter { it.subscription.enabled && it.subscription.url.isNotEmpty() }
-                .map { it.guid }
-        }
-
-        if (subIds.isNotEmpty() &&
-            !MessageHelper.sendMsg2SubscriptionService(app, SubscriptionUpdateMessage(AppConfig.MSG_SUB_UPDATE_START, false, subIds))
-        ) {
+        if (!MessageHelper.sendMsg2SubscriptionService(app, SubscriptionUpdateMessage(AppConfig.MSG_SUB_UPDATE_START, false, subIds))) {
             toastError(R.string.toast_failure)
             return false
         }

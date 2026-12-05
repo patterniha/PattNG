@@ -50,25 +50,12 @@ enum class SubscriptionUpdateOption(val key: String) {
     SORT_AFTER_TEST(AppConfig.PREF_AUTO_SORT_AFTER_TEST),
 }
 
-/** PattNG: what an update of the subscriptions the list starts does, see [SubscriptionUpdateOptions.kind]. */
-enum class SubscriptionUpdateKind {
-    /** The subscriptions are updated, then their profiles tested, in the background, by the update service. */
-    WITH_TESTS,
-
-    /** The subscriptions are updated while the list shows that it runs. */
-    ONLY,
-}
-
 /** PattNG: the options of an update of the subscriptions: those [on]; the others are off. */
 data class SubscriptionUpdateOptions(val on: Set<SubscriptionUpdateOption> = emptySet()) {
     operator fun get(option: SubscriptionUpdateOption): Boolean = option in on
 
     /** These options with [option] turned on or off, as [value] says. */
     fun with(option: SubscriptionUpdateOption, value: Boolean) = copy(on = if (value) on + option else on - option)
-
-    /** What an update does with these options: with the test on, it runs in the background, else here. */
-    val kind: SubscriptionUpdateKind
-        get() = if (this[SubscriptionUpdateOption.TEST_AFTER]) SubscriptionUpdateKind.WITH_TESTS else SubscriptionUpdateKind.ONLY
 }
 
 /**

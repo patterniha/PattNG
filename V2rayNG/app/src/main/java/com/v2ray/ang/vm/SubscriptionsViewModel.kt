@@ -195,12 +195,13 @@ class SubscriptionsViewModel(
 
     /**
      * PattNG: the subscriptions as stored once what the list asked to store before is, read off the main thread, for an
-     * update the list starts to read, see [SubscriptionUpdateViewModel.updateSubscriptions].
+     * update the list starts and for the update dialog to read, see [SubscriptionUpdateViewModel.updateSubscriptionsOnly]
+     * and [SubscriptionUpdateViewModel.loadUpdatableSubscriptions].
      */
     suspend fun storedSubscriptions(): List<SubscriptionCache> = storage.withLock { source.loadSubscriptions() }
 
-    fun updateSubscriptions(subId: String? = null) {
-        SubscriptionUpdateViewModel(app).updateSubscriptions(
+    fun updateSubscriptionsOnly(subId: String? = null) {
+        SubscriptionUpdateViewModel(app).updateSubscriptionsOnly(
             subId = subId,
             onLoadingStateChanged = { loading -> setLoading(loading) },
             onUpdated = { reload() },

@@ -26,7 +26,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
 import com.v2ray.ang.vm.SubscriptionListSource
-import com.v2ray.ang.vm.SubscriptionUpdateKind
 import com.v2ray.ang.vm.SubscriptionUpdateOption
 import com.v2ray.ang.vm.SubscriptionUpdateOptions
 import com.v2ray.ang.vm.SubscriptionsViewModel
@@ -561,23 +560,6 @@ class SubscriptionsViewModelTest {
 
         assertEquals(2, source.optionLoads)
         assertEquals(SubscriptionUpdateOptions(setOf(SubscriptionUpdateOption.UPDATE)), viewModel.updateOptions.value)
-    }
-
-    @Test
-    fun anUpdateDoesWhatItsOptionsSayTheTestBeforeTheUpdateAlone() {
-        // With the test off, the list updates, the update option on or not.
-        assertEquals(SubscriptionUpdateKind.ONLY, SubscriptionUpdateOptions().kind)
-        assertEquals(SubscriptionUpdateKind.ONLY, SubscriptionUpdateOptions(setOf(SubscriptionUpdateOption.UPDATE)).kind)
-        assertEquals(SubscriptionUpdateKind.WITH_TESTS, SubscriptionUpdateOptions(setOf(SubscriptionUpdateOption.TEST_AFTER)).kind)
-        assertEquals(
-            SubscriptionUpdateKind.WITH_TESTS,
-            SubscriptionUpdateOptions(setOf(SubscriptionUpdateOption.UPDATE, SubscriptionUpdateOption.TEST_AFTER)).kind,
-        )
-        // Removing and sorting only follow a test.
-        assertEquals(
-            SubscriptionUpdateKind.ONLY,
-            SubscriptionUpdateOptions(setOf(SubscriptionUpdateOption.REMOVE_INVALID_AFTER_TEST, SubscriptionUpdateOption.SORT_AFTER_TEST)).kind,
-        )
     }
 
     @Test
