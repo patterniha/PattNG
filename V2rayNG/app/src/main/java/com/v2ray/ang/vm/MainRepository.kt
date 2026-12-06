@@ -126,7 +126,7 @@ class MainRepository(
         MmkvManager.decodeSettingsBool(AppConfig.PREF_DOUBLE_COLUMN_DISPLAY, false)
 
     private fun isGroupAllDisplayEnabled(): Boolean =
-        MmkvManager.decodeSettingsBool(AppConfig.PREF_GROUP_ALL_DISPLAY)
+        MmkvManager.decodeSettingsBool(AppConfig.PREF_GROUP_ALL_DISPLAY, true)
 
     override fun getStringArray(resId: Int): List<String> = localizedContext.resources.getStringArray(resId).toList()
 
