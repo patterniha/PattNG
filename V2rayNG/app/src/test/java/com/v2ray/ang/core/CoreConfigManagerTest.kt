@@ -480,9 +480,43 @@ class CoreConfigManagerTest {
                 .flatMap { it.domains.orEmpty() }.toSet()
             assertEquals(fakeDns, listedWithRegion, "with Validate Region on, the DNS servers list other domains than fakedns")
         }
-        // A blocked domain is left to the hosts, and geosite:cn without a rule to the remote servers.
+        // A blocked domain, which the routing alone blocks, and geosite:cn without a rule are left to the remote servers.
         assertEquals(listOf("geosite:private", "domain:ir", "geosite:category-ir"), CoreConfigManager.fakeDnsDomains(iran))
         assertEquals(listOf("geosite:google", "geosite:private", AppConfig.GEOSITE_CN), CoreConfigManager.fakeDnsDomains(china))
+    }
+
+    @Test
+    fun aDomainTheRoutingBlocksGetsNoHost() {
+        // PattNG: as in PattN, the routing alone blocks a domain; upstream gave it the host 127.0.0.1 as well.
+        val configContext = CoreConfigContext(
+            context = mock<Context>(),
+            guid = "guid",
+            routingRegion = null,
+            routingDomainRules = listOf(
+                CoreConfigContext.RoutingDomainRule(listOf("geosite:category-ads-all", "domain:ads.example"), AppConfig.TAG_BLOCKED),
+                CoreConfigContext.RoutingDomainRule(listOf("geosite:private"), AppConfig.TAG_DIRECT),
+            ),
+        )
+        val v2rayConfig = V2rayConfig(
+            log = V2rayConfig.LogBean(),
+            inbounds = arrayListOf(),
+            outbounds = arrayListOf(),
+            routing = V2rayConfig.RoutingBean(domainStrategy = "AsIs", rules = arrayListOf()),
+        )
+
+        CoreConfigManager.configureDns(configContext, v2rayConfig, emptyMap())
+
+        val hosts = v2rayConfig.dns?.hosts.orEmpty()
+        for (blocked in listOf("geosite:category-ads-all", "domain:ads.example")) {
+            assertFalse(blocked in hosts, "$blocked has a host: $hosts")
+        }
+        // The hosts every configuration gets stay.
+        assertEquals(AppConfig.GOOGLEAPIS_COM_DOMAIN, hosts[AppConfig.GOOGLEAPIS_CN_DOMAIN])
+        // No DNS server lists a blocked domain either: those that take every other domain answer it.
+        val listed = v2rayConfig.dns?.servers.orEmpty().filterIsInstance<V2rayConfig.DnsBean.ServersBean>()
+            .flatMap { it.domains.orEmpty() }
+        assertFalse("geosite:category-ads-all" in listed, "listed: $listed")
+        assertTrue("geosite:private" in listed, "listed: $listed")
     }
 
     companion object {
