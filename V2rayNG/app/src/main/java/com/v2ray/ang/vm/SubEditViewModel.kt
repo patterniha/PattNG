@@ -1,12 +1,22 @@
 package com.v2ray.ang.vm
 
 import android.app.Application
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.ui.mobile.server.ProxyChainProblem
 import com.v2ray.ang.ui.mobile.server.proxyChainProblem
+import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.flow.StateFlow
+
+internal enum class SubscriptionEditError { Url, Interval }
+
+internal fun SubscriptionItem.invalidSettings(): SubscriptionEditError? = when {
+    url.isNotEmpty() && (!Utils.isValidUrl(url) || (!allowInsecureUrl && !Utils.isValidSubUrl(url))) -> SubscriptionEditError.Url
+    autoUpdate && updateInterval < AppConfig.SUBSCRIPTION_MIN_INTERVAL_MINUTES -> SubscriptionEditError.Interval
+    else -> null
+}
 
 /**
  * PattNG: what the subscription editor opens on: the [subscription] as stored, a new one otherwise, the [profileNames]

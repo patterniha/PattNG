@@ -261,6 +261,9 @@ class MainViewModel(
             }
 
             MainServiceEvent.ServersChanged -> setupGroupTab(forceRefresh = true)
+            MainServiceEvent.SubUpdateFinish -> {
+                setupGroupTab(forceRefresh = true)
+            }
         }
     }
 

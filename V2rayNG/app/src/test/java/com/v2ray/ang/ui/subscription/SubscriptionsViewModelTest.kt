@@ -255,7 +255,7 @@ class SubscriptionsViewModelTest {
         val gate = CompletableDeferred<Unit>()
         source.writeGate = gate
 
-        viewModel.move("c", "a")
+        viewModel.moveById("c", "a")
 
         // Shown before it is stored, as the dragged list needs.
         assertEquals(listOf("c", "a", "b"), viewModel.shown())
@@ -271,7 +271,7 @@ class SubscriptionsViewModelTest {
         viewModel.reload()
         source.refuseWrites = true
 
-        viewModel.move("c", "a")
+        viewModel.moveById("c", "a")
 
         assertNotNull(viewModel.refused.value)
         assertEquals(listOf("a", "b", "c"), viewModel.shown())
@@ -282,8 +282,8 @@ class SubscriptionsViewModelTest {
         val viewModel = viewModel()
         viewModel.reload()
 
-        viewModel.move("gone", "a")
-        viewModel.move("a", "a")
+        viewModel.moveById("gone", "a")
+        viewModel.moveById("a", "a")
         viewModel.setEnabled("gone", false)
 
         assertTrue(source.started.isEmpty())
@@ -330,7 +330,7 @@ class SubscriptionsViewModelTest {
 
     @Test
     fun aMoveAskedForWhileTheListIsReadIsShownStoredAndTheListReadAgainAfterIt() =
-        changeWhileTheListIsRead({ it.move("c", "a") }, listOf("c:true", "a:true", "b:true"), "move c a")
+        changeWhileTheListIsRead({ it.moveById("c", "a") }, listOf("c:true", "a:true", "b:true"), "move c a")
 
     @Test
     fun theWritesRunOneAtATimeInTheOrderAskedForAndAReadWaitsForThem() {
@@ -339,7 +339,7 @@ class SubscriptionsViewModelTest {
         val gate = CompletableDeferred<Unit>()
         source.writeGate = gate
 
-        viewModel.move("c", "a")
+        viewModel.moveById("c", "a")
         viewModel.setEnabled("b", false)
         assertEquals(listOf("move c a"), source.started)
         viewModel.reload()
@@ -360,7 +360,7 @@ class SubscriptionsViewModelTest {
 
         // One being written, one waiting for its turn.
         viewModel.remove("a")
-        viewModel.move("c", "b")
+        viewModel.moveById("c", "b")
         viewModel.viewModelScope.cancel()
         gate.complete(Unit)
 
@@ -405,7 +405,7 @@ class SubscriptionsViewModelTest {
         source.writeGate = gate
 
         viewModel.remove("a")
-        viewModel.move("c", "b")
+        viewModel.moveById("c", "b")
         viewModel.setEnabled("b", false)
         viewModel.onScreenHidden()
         assertEquals(0, source.announcements)
@@ -440,7 +440,7 @@ class SubscriptionsViewModelTest {
 
         // Stored while the screen is open: its return reports it.
         viewModel.remove("a")
-        viewModel.move("c", "b")
+        viewModel.moveById("c", "b")
         val gate = CompletableDeferred<Unit>()
         source.writeGate = gate
         // A switch changes no group.

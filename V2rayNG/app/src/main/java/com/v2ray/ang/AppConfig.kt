@@ -271,12 +271,13 @@ object AppConfig {
 
     const val MSG_SUB_UPDATE_START = 8
     const val MSG_SUB_UPDATE_CANCEL = 81
+    const val MSG_SUB_UPDATE_FINISH = 82
 
     /**
      * Ends the test phase of the subscription updates that run or wait: their tests stop and they start no more,
      * while their downloads go on. Sent on [BROADCAST_ACTION_SUBSCRIPTION].
      */
-    const val MSG_SUB_UPDATE_CANCEL_TEST = 82
+    const val MSG_SUB_UPDATE_CANCEL_TEST = 89
 
     /**
      * Servers, subscriptions or test results changed away from the main screen, which reloads them;
@@ -332,7 +333,8 @@ object AppConfig {
     const val ROOT_V6_CHAIN = "CORE6_FILTER"       // ip6tables filter/OUTPUT chain: blackhole native IPv6 when it isn't tunneled
     const val ROOT_V6_FWD_CHAIN = "CORE6_FWD" // ip6tables FORWARD chain: route or reject tethered clients' native IPv6
     const val ROOT_V6_PRE_CHAIN = "CORE6_PRE" // ip6tables mangle/PREROUTING chain: mark forwarded clients' IPv6 into the tun
-    const val ROOT_LAN_DNS = "1.1.1.1"          // fallback resolver for tethered clients when no plain-IPv4 DNS is configured
+    const val ROOT_LAN_DNS = "1.1.1.1"          // fallback IPv4 resolver for DNS DNAT when no plain-IPv4 remote DNS is configured
+    const val ROOT_LAN_DNS_V6 = "2606:4700:4700::1111" // fallback IPv6 resolver for device DNS DNAT when no plain-IPv6 remote DNS is configured
     const val ROOT_OOM_SCORE = "-1000"          // oom_score_adj that makes the LMK never kill us
 
     /** hev-sock5-tunnel read-write-timeout value */

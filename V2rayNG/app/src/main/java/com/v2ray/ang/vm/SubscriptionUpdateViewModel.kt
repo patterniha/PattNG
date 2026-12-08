@@ -90,12 +90,19 @@ class SubscriptionUpdateViewModel(
      * asked to store before is stored, else as [source] reads them.
      */
     fun loadUpdatableSubscriptions(storedSubscriptions: (suspend () -> List<SubscriptionCache>)? = null) {
-        val stored = storedSubscriptions ?: source::loadSubscriptions
         viewModelScope.launch {
-            _updatableSubscriptions.value = stored()
-                .filter { it.subscription.enabled && it.subscription.url.isNotEmpty() }
+            _updatableSubscriptions.value = getUpdatableSubscriptions(storedSubscriptions)
         }
     }
+
+    /**
+     * The subscriptions an update in the background can take: those that are on and have a URL. PattNG: read off the
+     * main thread, as [storedSubscriptions] reads them, the list's once what it asked to store before is stored, else as
+     * [source] reads them.
+     */
+    suspend fun getUpdatableSubscriptions(storedSubscriptions: (suspend () -> List<SubscriptionCache>)? = null): List<SubscriptionCache> =
+        (storedSubscriptions ?: source::loadSubscriptions)()
+            .filter { it.subscription.enabled && it.subscription.url.isNotEmpty() }
 
     /**
      * PattNG: turns the update option [option] on or off, as [value] says: shown at once, and stored so, in its turn,

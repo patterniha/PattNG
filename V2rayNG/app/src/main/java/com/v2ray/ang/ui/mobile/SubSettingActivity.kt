@@ -155,7 +155,7 @@ fun SubSettingScreen(
     val lazyListState = rememberLazyListState()
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
         // PattNG: by the keys of the subscriptions, which the rows are keyed by, not by their positions.
-        viewModel.move(from.key as? String ?: return@rememberReorderableLazyListState, to.key as? String ?: return@rememberReorderableLazyListState)
+        viewModel.moveById(from.key as? String ?: return@rememberReorderableLazyListState, to.key as? String ?: return@rememberReorderableLazyListState)
     }
 
     Scaffold(

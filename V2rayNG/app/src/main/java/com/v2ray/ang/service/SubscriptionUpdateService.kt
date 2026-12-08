@@ -175,6 +175,7 @@ class SubscriptionUpdateService : Service() {
                     LogUtil.e(AppConfig.TAG, "SubscriptionUpdateService update failed", e)
                 } finally {
                     if (runningTasks.decrementAndGet() == 0 && testPhases.isIdle()) {
+                        MessageHelper.sendMsg2UI(this@SubscriptionUpdateService, AppConfig.MSG_SUB_UPDATE_FINISH, "")
                         NotificationHelper.stopForeground(this@SubscriptionUpdateService)
                         stopSelf()
                     }

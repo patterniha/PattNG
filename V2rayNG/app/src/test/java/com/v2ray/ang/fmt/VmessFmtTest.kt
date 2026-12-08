@@ -3,10 +3,13 @@ package com.v2ray.ang.fmt
 import android.text.TextUtils
 import android.util.Base64
 import android.util.Log
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.VmessQRCode
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.util.JsonUtil
+import com.v2ray.ang.util.LogUtil
+import com.v2ray.ang.util.Utils
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -19,54 +22,59 @@ import org.mockito.Mockito
 import org.mockito.Mockito.mockStatic
 import java.util.Base64 as JavaBase64
 
-/**
- * Unit tests for VmessFmt, covering the dialMode member of the QR-code JSON.
- */
 class VmessFmtTest {
 
     private lateinit var mockBase64: MockedStatic<Base64>
-    private lateinit var mockLog: MockedStatic<Log>
     private lateinit var mockTextUtils: MockedStatic<TextUtils>
+    private lateinit var mockLog: MockedStatic<Log>
+
+    // PattNG: LogUtil keeps one log level for the whole test JVM; the level this class found goes back after each test,
+    // for the classes after it, which do not all have Log mocked.
+    private var logLevelBefore = 0
 
     @BeforeEach
     fun setUp() {
-        mockLog = mockStatic(Log::class.java, Mockito.RETURNS_DEFAULTS)
-
-        mockTextUtils = mockStatic(TextUtils::class.java)
-        mockTextUtils.`when`<Boolean> {
-            TextUtils.isEmpty(Mockito.any(CharSequence::class.java))
-        }.thenAnswer { invocation ->
-            (invocation.arguments[0] as CharSequence?).isNullOrEmpty()
-        }
+        val field = LogUtil::class.java.getDeclaredField("cachedMinPriority")
+        field.isAccessible = true
+        logLevelBefore = field.getInt(LogUtil)
+        field.setInt(LogUtil, Log.VERBOSE)
 
         mockBase64 = mockStatic(Base64::class.java)
         mockBase64.`when`<ByteArray> {
             Base64.decode(Mockito.anyString(), Mockito.anyInt())
         }.thenAnswer { invocation ->
-            val input = invocation.arguments[0] as String
-            val flags = invocation.arguments[1] as Int
-            val decoder = if ((flags and Base64.URL_SAFE) != 0) {
-                JavaBase64.getUrlDecoder()
-            } else {
-                JavaBase64.getDecoder()
+            val input = (invocation.arguments[0] as String).replace('+', '-').replace('/', '_')
+            try {
+                JavaBase64.getUrlDecoder().decode(input)
+            } catch (_: Exception) {
+                ByteArray(0)
             }
-            decoder.decode(input)
         }
         mockBase64.`when`<String> {
-            Base64.encodeToString(Mockito.any(ByteArray::class.java), Mockito.anyInt())
+            Base64.encodeToString(Mockito.any(), Mockito.anyInt())
         }.thenAnswer { invocation ->
             val input = invocation.arguments[0] as ByteArray
             val flags = invocation.arguments[1] as Int
-            var encoder = if ((flags and Base64.URL_SAFE) != 0) {
+            val encoder = if ((flags and Base64.URL_SAFE) != 0) {
                 JavaBase64.getUrlEncoder()
             } else {
                 JavaBase64.getEncoder()
             }
-            if ((flags and Base64.NO_PADDING) != 0) {
-                encoder = encoder.withoutPadding()
+            val result = encoder.encodeToString(input)
+            if ((flags and Base64.NO_WRAP) != 0) {
+                result.replace("\r", "").replace("\n", "")
+            } else {
+                result
             }
-            encoder.encodeToString(input)
         }
+
+        mockTextUtils = mockStatic(TextUtils::class.java)
+        mockTextUtils.`when`<Boolean> { TextUtils.isEmpty(Mockito.any()) }.thenAnswer { invocation ->
+            val cs = invocation.arguments[0] as? CharSequence
+            cs.isNullOrEmpty()
+        }
+
+        mockLog = mockStatic(Log::class.java)
     }
 
     @AfterEach
@@ -74,8 +82,109 @@ class VmessFmtTest {
         mockBase64.close()
         mockTextUtils.close()
         mockLog.close()
+        LogUtil::class.java.getDeclaredField("cachedMinPriority").apply { isAccessible = true }
+            .setInt(LogUtil, logLevelBefore)
     }
 
+    @Test
+    fun parseBase64VmessJson() {
+        val json = """
+            {
+                "v": "2",
+                "ps": "MyVmess",
+                "add": "vmess.example.com",
+                "port": "443",
+                "id": "uuid-1234",
+                "aid": "0",
+                "scy": "auto",
+                "net": "ws",
+                "type": "none",
+                "host": "vmess.example.com",
+                "path": "/vmess",
+                "tls": "tls",
+                "sni": "vmess.example.com",
+                "insecure": "1"
+            }
+        """.trimIndent()
+        val base64Str = AppConfig.VMESS + Utils.encode(json)
+        val profile = VmessFmt.parse(base64Str)
+
+        assertNotNull(profile)
+        profile!!
+        assertEquals(EConfigType.VMESS, profile.configType)
+        assertEquals("vmess.example.com", profile.server)
+        assertEquals("443", profile.serverPort)
+        assertEquals("uuid-1234", profile.password)
+        assertEquals("auto", profile.method)
+        assertEquals("ws", profile.network)
+        assertEquals("vmess.example.com", profile.host)
+        assertEquals("/vmess", profile.path)
+        assertEquals("tls", profile.security)
+        assertEquals("vmess.example.com", profile.sni)
+        assertEquals(true, profile.insecure)
+        assertEquals("MyVmess", profile.remarks)
+    }
+
+    @Test
+    fun parseVmessStdUri() {
+        val uri = "vmess://uuid-1234@vmess.example.com:443?type=ws&security=tls&path=%2Fws#MyStdVmess"
+        val profile = VmessFmt.parse(uri)
+
+        assertNotNull(profile)
+        profile!!
+        assertEquals(EConfigType.VMESS, profile.configType)
+        assertEquals("vmess.example.com", profile.server)
+        assertEquals("443", profile.serverPort)
+        assertEquals("uuid-1234", profile.password)
+        assertEquals("ws", profile.network)
+        assertEquals("tls", profile.security)
+        assertEquals("/ws", profile.path)
+        assertEquals("MyStdVmess", profile.remarks)
+    }
+
+    @Test
+    fun parseInvalidBase64ReturnsNull() {
+        val uri = "vmess://invalid-base64-content!!!"
+        val profile = VmessFmt.parse(uri)
+
+        assertNull(profile)
+    }
+
+    @Test
+    fun vmessRoundTrip() {
+        val original = ProfileItem.create(EConfigType.VMESS).apply {
+            server = "vmess.example.com"
+            serverPort = "443"
+            password = "uuid-5678"
+            method = "auto"
+            network = "ws"
+            host = "vmess.example.com"
+            path = "/vmess-path"
+            security = "tls"
+            sni = "vmess.example.com"
+            insecure = false
+            remarks = "Vmess RoundTrip"
+        }
+
+        val exportedBase64 = AppConfig.VMESS + VmessFmt.toUri(original)
+        val reparsed = VmessFmt.parse(exportedBase64)
+
+        assertNotNull(reparsed)
+        reparsed!!
+        assertEquals(original.server, reparsed.server)
+        assertEquals(original.serverPort, reparsed.serverPort)
+        assertEquals(original.password, reparsed.password)
+        assertEquals(original.method, reparsed.method)
+        assertEquals(original.network, reparsed.network)
+        assertEquals(original.host, reparsed.host)
+        assertEquals(original.path, reparsed.path)
+        assertEquals(original.security, reparsed.security)
+        assertEquals(original.sni, reparsed.sni)
+        assertEquals(original.remarks, reparsed.remarks)
+    }
+
+    // PattNG: the members it adds to the QR-code JSON: dialMode, tcpUserTimeout, curvePreferences and
+    // enableSessionResumption.
     private fun createConfig(mode: String?): ProfileItem =
         ProfileItem.create(EConfigType.VMESS).apply {
             remarks = "Dial Mode"
