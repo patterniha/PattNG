@@ -305,6 +305,7 @@ class CoreRootServiceTest {
     fun onDestroyBoundsWaitWhenSetupExceedsTeardownTimeout() {
         val coreEntered = CountDownLatch(1)
         val releaseCore = CountDownLatch(1)
+        val tornDown = CountDownLatch(1)
         val teardownOrder = Collections.synchronizedList(mutableListOf<String>())
 
         val lifecycle = RootServiceLifecycle(
@@ -319,7 +320,10 @@ class CoreRootServiceTest {
             },
             startRootProxy = { true },
             stopRootProxy = { teardownOrder.add("stopRootProxy") },
-            stopCoreLoop = { teardownOrder.add("stopCoreLoop") },
+            stopCoreLoop = {
+                teardownOrder.add("stopCoreLoop")
+                tornDown.countDown()
+            },
             stopSelf = {},
             logInfo = {},
             logWarn = {},
@@ -335,9 +339,12 @@ class CoreRootServiceTest {
             val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNs)
 
             assertTrue(elapsedMs < 2_000, "onDestroy took ${elapsedMs}ms despite 100ms timeout")
-            assertEquals(listOf("stopRootProxy", "stopCoreLoop"), teardownOrder)
+            // PattNG: the teardown follows the setup step rather than running beside it.
+            assertEquals(emptyList<String>(), teardownOrder)
         } finally {
             releaseCore.countDown()
         }
+        assertTrue(tornDown.await(5, TimeUnit.SECONDS))
+        assertEquals(listOf("stopRootProxy", "stopCoreLoop"), teardownOrder)
     }
 }

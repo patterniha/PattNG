@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.lang.ref.SoftReference
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -88,7 +89,7 @@ class CoreRootService : Service(), ServiceControl {
  * routing setup off the main thread while preserving foreground-first and teardown invariants.
  */
 internal class RootServiceLifecycle(
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val ioDispatcher: CoroutineDispatcher = SETUP_LANE,
     private val teardownTimeoutMs: Long = SETUP_TEARDOWN_TIMEOUT_MS,
     private val ensureForeground: () -> Unit,
     private val isCoreRunning: () -> Boolean,
@@ -127,11 +128,7 @@ internal class RootServiceLifecycle(
                 return Service.START_STICKY
             }
 
-            if (isCoreRunning()) {
-                logInfo("StartCore-Root: Core is already running")
-                return Service.START_STICKY
-            }
-
+            // PattNG: whether the core runs already is asked in runSetup, once the setup's turn on the lane has come.
             setupJob = serviceScope.launch {
                 runSetup()
             }
@@ -158,11 +155,26 @@ internal class RootServiceLifecycle(
         // the setup would then re-install the rules + tun pointing at a now-dead core,
         // blackholing all traffic until the next start/stop cycle clears it. Bound the wait
         // to avoid an ANR if su or setup hangs during traffic-leak-safe teardown.
-        runBlocking {
+        val setupEnded = runBlocking {
             withTimeoutOrNull(teardownTimeoutMs) {
                 serviceJob.cancelAndJoin()
             }
+        } != null
+        if (setupEnded) {
+            tearDownOnce()
+        } else {
+            // PattNG: a teardown now would run beside the setup step. A core that comes up after it stays running,
+            // and the next start takes it for one that runs and installs no rules, so traffic bypasses the proxy;
+            // rules that go in after it send traffic to a core that is gone. The teardown follows the step instead.
+            logWarn("StartCore-Root: setup still running after $teardownTimeoutMs ms, tearing down once it ends")
+            CoroutineScope(ioDispatcher).launch {
+                serviceJob.join()
+                tearDownAfterLateSetup()
+            }
         }
+    }
+
+    private fun tearDownOnce() {
         if (hasTornDown.compareAndSet(false, true)) {
             // Remove routing rules BEFORE stopping the core so traffic is never redirected
             // to a dead listener. Synchronous on purpose — leaving rules behind breaks the net.
@@ -171,9 +183,30 @@ internal class RootServiceLifecycle(
         }
     }
 
+    /**
+     * PattNG: the teardown of a setup that outlived the wait of [onDestroy], on the lane once the setup is over. It
+     * holds the lane until the core is gone: the core stops in the background, and the setup of the next instance,
+     * next on the lane, would find it still running and set up nothing.
+     */
+    private fun tearDownAfterLateSetup() {
+        logInfo("StartCore-Root: setup ended after the service was destroyed, tearing down")
+        tearDownOnce()
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(CORE_STOP_WAIT_MS)
+        while (isCoreRunning() && System.nanoTime() < deadline) {
+            Thread.sleep(CORE_STOP_POLL_MS)
+        }
+    }
+
     private fun CoroutineScope.runSetup() {
         try {
             if (!isActive || isStopping) {
+                return
+            }
+
+            // PattNG: asked here rather than in onStartCommand. Until the lane runs this setup, the instance before may
+            // still have a late teardown due, and its core, about to stop, would pass for one that runs.
+            if (isCoreRunning()) {
+                logInfo("StartCore-Root: Core is already running")
                 return
             }
 
@@ -212,5 +245,16 @@ internal class RootServiceLifecycle(
 
     companion object {
         internal const val SETUP_TEARDOWN_TIMEOUT_MS = 10_000L
+
+        /**
+         * PattNG: one lane for the setups and the late teardowns of every instance, run in the order they come. The
+         * next start creates the service again, and its setup must not run before, or beside, the setup and the
+         * teardown of the instance before.
+         */
+        internal val SETUP_LANE: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
+
+        /** PattNG: how long a late teardown waits for the core to stop. */
+        private const val CORE_STOP_WAIT_MS = 10_000L
+        private const val CORE_STOP_POLL_MS = 50L
     }
 }
