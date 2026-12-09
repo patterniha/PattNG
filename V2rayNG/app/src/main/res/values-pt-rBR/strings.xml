@@ -683,7 +683,7 @@
     <string name="aether_lab_ech_domain">Domínio do ECH</string>
     <string name="aether_invalid_ech_dns">O DNS do ECH deve ser udp://IP, tcp://IP ou o endereço https:// de um servidor DNS-over-HTTPS</string>
     <string name="aether_invalid_ech_domain">O domínio do ECH deve ser um nome de domínio, como cloudflare-ech.com</string>
-    <string name="aether_invalid_masque_sni">O SNI do MASQUE deve ser um nome de domínio, como www.cloudflare.com</string>
+    <string name="aether_invalid_masque_sni">O SNI do MASQUE deve ser um nome de domínio, como chatgpt.com</string>
     <string name="aether_lab_dns">DNS dentro do túnel</string>
     <string name="aether_hint_dns">Separados por vírgula; deixe em branco para usar 1.1.1.1 e 1.0.0.1</string>
     <string name="aether_invalid_dns">Informe endereços de resolvedores, como 1.1.1.1 ou 10.0.0.1:5353, separados por vírgulas</string>

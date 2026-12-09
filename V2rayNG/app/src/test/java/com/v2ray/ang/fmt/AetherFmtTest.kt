@@ -574,7 +574,7 @@ class AetherFmtTest {
 
     @Test
     fun theDefaultMasqueServerNameIsLeftToTheDefault() {
-        for (default in listOf(" ${AppConfig.AETHER_MASQUE_SNI} ", "www.cloudflare.com", " ")) {
+        for (default in listOf(" ${AppConfig.AETHER_MASQUE_SNI} ", "chatgpt.com", " ")) {
             val config = profile { aetherMasqueSni = default }
             assertNull(AetherFmt.normalize(config), default)
             assertNull(config.aetherMasqueSni, default)

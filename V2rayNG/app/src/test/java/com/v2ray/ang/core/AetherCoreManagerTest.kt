@@ -918,7 +918,7 @@ class AetherCoreManagerTest {
         assertNull(valueAfter(arguments, "--exit-loc"))
         assertEquals("udp://1.1.1.1", valueAfter(arguments, "--ech-dns"))
         assertEquals("cloudflare-ech.com", valueAfter(arguments, "--ech-domain"))
-        assertEquals("www.cloudflare.com", valueAfter(arguments, "--masque-sni"))
+        assertEquals("chatgpt.com", valueAfter(arguments, "--masque-sni"))
         assertEquals("127.0.0.1:10819", valueAfter(arguments, "--bind"))
         // The core of the session is still told to dial out through Xray.
         val session = AetherCore.of(crafted, 10819).through(10822)
@@ -950,9 +950,9 @@ class AetherCoreManagerTest {
     @Test
     fun theServerNameOfTheMasqueHandshakesReachesTheCoreOverMasqueAlone() {
         // The default is named as well, so that the command shows what is sent.
-        assertEquals("www.cloudflare.com", valueAfter(AetherCoreManager.buildArguments(profile(), 10819), "--masque-sni"))
+        assertEquals("chatgpt.com", valueAfter(AetherCoreManager.buildArguments(profile(), 10819), "--masque-sni"))
         val blank = profile().copy(aetherMasqueSni = " ")
-        assertEquals("www.cloudflare.com", valueAfter(AetherCoreManager.buildArguments(blank, 10819), "--masque-sni"))
+        assertEquals("chatgpt.com", valueAfter(AetherCoreManager.buildArguments(blank, 10819), "--masque-sni"))
 
         // A name of the profile's own, trimmed, on either carrier, on every protocol over MASQUE, and in a scan.
         val named = profile().copy(aetherMasqueSni = " consumer-masque.cloudflareclient.com ")

@@ -686,7 +686,7 @@
     <string name="aether_lab_ech_domain">ECH domeni</string>
     <string name="aether_invalid_ech_dns">ECH DNS udp://IP, tcp://IP və ya DNS-over-HTTPS serverinin https:// ünvanı olmalıdır</string>
     <string name="aether_invalid_ech_domain">ECH domeni domen adı olmalıdır, məsələn cloudflare-ech.com</string>
-    <string name="aether_invalid_masque_sni">MASQUE SNI domen adı olmalıdır, məsələn www.cloudflare.com</string>
+    <string name="aether_invalid_masque_sni">MASQUE SNI domen adı olmalıdır, məsələn chatgpt.com</string>
     <string name="aether_lab_dns">Tunel daxilində DNS</string>
     <string name="aether_hint_dns">Vergüllə ayrılmış; 1.1.1.1 və 1.0.0.1 üçün boş buraxın</string>
     <string name="aether_invalid_dns">Həlledici ünvanlarını vergüllə ayıraraq yazın, məsələn 1.1.1.1 və ya 10.0.0.1:5353</string>
