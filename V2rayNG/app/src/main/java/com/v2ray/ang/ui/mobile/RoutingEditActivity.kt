@@ -59,6 +59,12 @@ import com.v2ray.ang.vm.RoutingEditViewModel
 
 private val ROUTING_NETWORK_OPTIONS = listOf("tcp", "udp", "tcp,udp")
 
+internal fun resolveRoutingDomains(text: String, original: List<String>?): List<String>? {
+    // Do not parse the display string again: a saved regexp can contain commas.
+    if (text == original?.joinToString(",").orEmpty()) return original
+    return text.split(',').map(String::trim).filter(String::isNotEmpty).takeIf { it.isNotEmpty() }
+}
+
 /** PattNG: where the editor keeps the id of its rule, to find the rule again should its process be gone before it is back. */
 private const val KEY_RULE_ID = "routing_edit_rule_id"
 
@@ -175,11 +181,7 @@ fun RoutingEditScreen(
         rulesetItem.apply {
             this.remarks = remarks
             this.locked = locked
-            this.domain = domain.nullIfBlank()
-                ?.split(",")
-                ?.map { it.trim() }
-                ?.filter { it.isNotEmpty() }
-                ?.takeIf { it.isNotEmpty() }
+            this.domain = resolveRoutingDomains(domain, initial?.domain)
             this.ip = ip.nullIfBlank()
                 ?.split(",")
                 ?.map { it.trim() }
