@@ -21,6 +21,8 @@ import com.v2ray.ang.util.Utils
  */
 object CoreOutboundBuilder {
 
+    private val decoy222DomainLabel = Regex("[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?")
+
     /** Dispatches a profile to protocol-specific outbound builder. */
     fun convert(profileItem: ProfileItem): OutboundBean? {
         val outbound = when (profileItem.configType) {
@@ -47,7 +49,59 @@ object CoreOutboundBuilder {
         applyTargetStrategy(outbound, profileItem)
         val ret = updateOutboundWithGlobalSettings(outbound)
         if (!ret) return null
+        applyGlobalDecoy222(outbound, profileItem)
         return outbound
+    }
+
+    /**
+     * Adds the global Decoy222 dialMode to outbounds with stream settings. The core only acts on TCP dials whose
+     * first write is a ClientHello. It replaces a profile's oob or ttl dialMode, which the core refuses beside it, and
+     * keeps a profile's own Decoy222. An Aether outbound only dials loopback.
+     * WireGuard outbounds without stream settings stay that way.
+     */
+    internal fun applyGlobalDecoy222(outbound: OutboundBean, profileItem: ProfileItem) {
+        if (!MmkvManager.decodeSettingsBool(AppConfig.PREF_DECOY222_ENABLED, false)) return
+        // A profile's own Decoy222 wins; its oob or ttl gives way, as the core refuses them beside Decoy222.
+        val own = profileItem.dialMode.nullIfBlank()
+        if (own?.contains("decoy222", ignoreCase = true) == true || profileItem.configType == EConfigType.AETHER) return
+        val stream = outbound.streamSettings ?: return
+
+        val decoy = decoy222SniOrNull(MmkvManager.decodeSettingsString(AppConfig.PREF_DECOY222_SNI, AppConfig.DEFAULT_DECOY222_SNI))
+            ?: AppConfig.DEFAULT_DECOY222_SNI.also { LogUtil.w(AppConfig.TAG, "Invalid global Decoy222 decoy SNI; using the default") }
+        val createdSockopt = stream.sockopt == null
+        val sockopt = outbound.ensureSockopt()
+        val dialMode = "Decoy222.auto.$decoy"
+        sockopt.globalDecoy222ReplacedDialMode = sockopt.dialMode
+        sockopt.dialMode = dialMode
+        sockopt.globalDecoy222DialMode = dialMode
+        sockopt.globalDecoy222CreatedSockopt = createdSockopt
+    }
+
+    /**
+     * The decoy [raw] names, as the core takes it: trimmed, the default when blank, without one trailing dot; null when
+     * it is no valid host name. The core refuses a trailing dot and takes ASCII names only, so the DNS labels are
+     * checked and IP literals are rejected.
+     */
+    internal fun decoy222SniOrNull(raw: String?): String? {
+        val decoy = (raw?.trim().nullIfBlank() ?: AppConfig.DEFAULT_DECOY222_SNI).removeSuffix(".")
+        val valid = decoy.length <= 253 && !isNetipAddress(decoy) && decoy.split('.').all(decoy222DomainLabel::matches)
+        return decoy.takeIf { valid }
+    }
+
+    internal fun removeGlobalDecoy222(outbound: OutboundBean) {
+        val stream = outbound.streamSettings ?: return
+        val sockopt = stream.sockopt ?: return
+        val addedDialMode = sockopt.globalDecoy222DialMode ?: return
+        if (sockopt.dialMode == addedDialMode) {
+            // give back the profile's oob or ttl the switch replaced
+            sockopt.dialMode = sockopt.globalDecoy222ReplacedDialMode
+            if (sockopt.globalDecoy222CreatedSockopt && sockopt == OutboundBean.StreamSettingsBean.SockoptBean()) {
+                stream.sockopt = null
+            }
+        }
+        sockopt.globalDecoy222DialMode = null
+        sockopt.globalDecoy222ReplacedDialMode = null
+        sockopt.globalDecoy222CreatedSockopt = false
     }
 
     /**

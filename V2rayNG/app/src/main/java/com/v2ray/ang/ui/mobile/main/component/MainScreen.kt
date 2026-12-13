@@ -86,6 +86,7 @@ fun MainScreen(
         mutableStateOf<ServerDeleteTarget?>(null)
     }
     var showDonate by rememberSaveable { mutableStateOf(false) }
+    var showDecoy222 by rememberSaveable { mutableStateOf(false) }
 
     var shareTarget by remember { mutableStateOf<Triple<String, ProfileItem, Boolean>?>(null) }
     val removeServer: (String, String) -> Unit = { guid, profileName ->
@@ -144,6 +145,14 @@ fun MainScreen(
         onOpenAuthorTelegram = { onAction(MainAction.OpenAuthorTelegram) }
     )
 
+    if (showDecoy222) {
+        Decoy222Dialog(
+            enabled = uiState.decoy222Enabled,
+            decoy = uiState.decoy222Sni,
+            onConfirm = { enabled, decoy -> onAction(MainAction.SetDecoy222(enabled, decoy)) },
+            onDismiss = { showDecoy222 = false }
+        )
+    }
     if (shareTarget != null) {
         val (guid, profile, more) = shareTarget!!
         ShareMethodDialog(
@@ -196,6 +205,8 @@ fun MainScreen(
                     onSearchToggle = { show: Boolean -> showSearch = show },
                     onMenuClick = { scope.launch { drawerState.open() } },
                     onDonateClick = { showDonate = true },
+                    decoy222Enabled = uiState.decoy222Enabled,
+                    onDecoy222Click = { showDecoy222 = true },
                     onAction = onAction,
                     onMoreMenuAction = { action ->
                         when (action) {

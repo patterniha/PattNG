@@ -33,9 +33,10 @@ object CoreConfigManager {
     //region get config function
 
     /**
-     * Build the runtime configuration for normal startup.
+     * Build the runtime configuration for normal startup. [forShare] leaves the global Decoy222 dialMode out: a shared
+     * config would carry it where the switch cannot take it back, or to a core that refuses it.
      */
-    fun getV2rayConfig(context: Context, guid: String): ConfigResult {
+    fun getV2rayConfig(context: Context, guid: String, forShare: Boolean = false): ConfigResult {
         try {
             val configContext = CoreConfigContextBuilder.build(context, guid)
                 ?: return ConfigResult(
@@ -68,6 +69,7 @@ object CoreConfigManager {
                 // The key of the exit-node carries the content of that profile, so that a test tells it from a changed one.
                 withNodeContent(routed, node)
             }
+            if (forShare) v2rayConfig.outbounds.forEach(CoreOutboundBuilder::removeGlobalDecoy222)
             return toConfigResult(context, configContext, v2rayConfig, core)
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to get V2ray config", e)
@@ -465,6 +467,8 @@ object CoreConfigManager {
         for (i in 0 until chainOutbounds.size - 1) {
             if (i == aetherHop) continue
             chainOutbounds[i].ensureSockopt().dialerProxy = chainOutbounds[i + 1].tag
+            // A hop dialed through another outbound has no raw socket for the global decoy.
+            CoreOutboundBuilder.removeGlobalDecoy222(chainOutbounds[i])
         }
 
         if (prepend) {
@@ -590,10 +594,13 @@ object CoreConfigManager {
     /**
      * The outbounds of a latency test, without mux but over xdrive. PattNG: and passing every name on as it is,
      * whatever their profiles set: a test has no DNS, so a name an outbound had Xray look up would be asked of the
-     * phone's own resolver, outside the tunnel the test measures.
+     * phone's own resolver, outside the tunnel the test measures. And without the global Decoy222 dialMode: a test
+     * measures the path, not the decoy, which would cost a hop measurement per new server and add it to the result.
+     * A profile's own dialMode stays, or comes back where the global one replaced it.
      */
     internal fun trimOutboundsForSpeedtest(outbounds: List<V2rayConfig.OutboundBean>) {
         outbounds.forEach { outbound ->
+            CoreOutboundBuilder.removeGlobalDecoy222(outbound)
             // xdrive outbounds keep their mux: Xray-core refuses to load them without Mux.Cool.
             if (outbound.streamSettings?.network != NetworkType.XDRIVE.type) outbound.mux = null
             outbound.targetStrategy = null

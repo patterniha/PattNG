@@ -3,6 +3,8 @@ package com.v2ray.ang.core
 import android.content.Context
 import com.tencent.mmkv.MMKV
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.core.CoreOutboundBuilderTest.Companion.DEFAULT_DECOY222
+import com.v2ray.ang.core.CoreOutboundBuilderTest.Companion.withDecoy222Settings
 import com.v2ray.ang.dto.CoreConfigContext
 import com.v2ray.ang.dto.V2rayConfig
 import com.v2ray.ang.dto.entities.ProfileEntry
@@ -135,6 +137,101 @@ class CoreConfigManagerTest {
             assertNull(CoreConfigManager.chainHops(listOf(entry, middle, exit)) { profile -> build(profile).takeUnless { profile === broken } })
         }
         assertNull(CoreConfigManager.chainHops(emptyList(), build))
+    }
+
+    @Test
+    fun onlyTheLastChainHopKeepsTheGlobalDecoy222DialMode() = withDecoy222Settings {
+        fun tlsHop(name: String, mode: String? = null) = ProfileItem.create(EConfigType.VLESS).apply {
+            remarks = name
+            network = "tcp"
+            server = "192.0.2.1"
+            serverPort = "443"
+            security = AppConfig.TLS
+            sni = "example.com"
+            dialMode = mode
+        }
+        // Also test a profile dialMode identical to the global one. It must not be stripped.
+        for (own in listOf(null, DEFAULT_DECOY222)) {
+            val entry = stored(tlsHop("entry", own))
+            val exit = stored(tlsHop("exit"))
+            val resolved = CoreConfigContext.ResolvedOutbound(AppConfig.TAG_PROXY, entry, listOf(entry, exit), CoreResolvedType.PROXYCHAIN)
+            val config = V2rayConfig(
+                log = V2rayConfig.LogBean(),
+                inbounds = arrayListOf(),
+                outbounds = arrayListOf(),
+                routing = V2rayConfig.RoutingBean(domainStrategy = "AsIs", rules = arrayListOf()),
+            )
+
+            CoreConfigManager::class.java.getDeclaredMethod(
+                "handleProxyChainResolvedOutbound", CoreConfigContext.ResolvedOutbound::class.java,
+                Boolean::class.javaPrimitiveType, MutableSet::class.java, V2rayConfig::class.java,
+            ).apply { isAccessible = true }.invoke(CoreConfigManager, resolved, false, mutableSetOf<String>(), config)
+
+            val (first, last) = config.outbounds
+            assertEquals(last.tag, first.streamSettings!!.sockopt!!.dialerProxy)
+            assertEquals(own, first.streamSettings!!.sockopt!!.dialMode)
+            assertNull(last.streamSettings!!.sockopt?.dialerProxy)
+            assertEquals(DEFAULT_DECOY222, last.streamSettings!!.sockopt?.dialMode)
+        }
+    }
+
+    @Test
+    fun aLatencyTestConfigCarriesNoGlobalDecoy222DialModeWhileTheSessionOneDoes() = withDecoy222Settings {
+        fun tlsProfile(mode: String?) = ProfileItem.create(EConfigType.VLESS).apply {
+            network = "tcp"
+            server = "192.0.2.1"
+            serverPort = "443"
+            security = AppConfig.TLS
+            sni = "example.com"
+            dialMode = mode
+        }
+        fun configOf(vararg outbounds: V2rayConfig.OutboundBean) = V2rayConfig(
+            log = V2rayConfig.LogBean(),
+            inbounds = arrayListOf(),
+            outbounds = arrayListOf(*outbounds),
+            routing = V2rayConfig.RoutingBean(domainStrategy = "AsIs", rules = arrayListOf()),
+        )
+        // The session keeps what convert built.
+        val session = configOf(checkNotNull(CoreOutboundBuilder.convert(tlsProfile(null))))
+        assertEquals(DEFAULT_DECOY222, session.outbounds.single().streamSettings!!.sockopt?.dialMode)
+
+        // A profile's own dialMode stays in a test, even one equal to the global dialMode.
+        val test = configOf(
+            checkNotNull(CoreOutboundBuilder.convert(tlsProfile(null))),
+            checkNotNull(CoreOutboundBuilder.convert(tlsProfile(DEFAULT_DECOY222))),
+            // The switch replaced this profile's oob in the session; the test measures it with its own oob.
+            checkNotNull(CoreOutboundBuilder.convert(tlsProfile("oob.0"))),
+        )
+        CoreConfigManager::class.java.getDeclaredMethod("postProcessForSpeedtest", V2rayConfig::class.java)
+            .apply { isAccessible = true }.invoke(CoreConfigManager, test)
+
+        assertNull(test.outbounds[0].streamSettings!!.sockopt?.dialMode)
+        assertEquals(DEFAULT_DECOY222, test.outbounds[1].streamSettings!!.sockopt?.dialMode)
+        assertEquals("oob.0", test.outbounds[2].streamSettings!!.sockopt?.dialMode)
+    }
+
+    @Test
+    fun anAetherLatencyTestExitKeepsOnlyAProfileOwnedDecoy222DialMode() = withDecoy222Settings {
+        fun dialModeInExit(own: String?, forLatencyTest: Boolean = true): String? {
+            val profile = ProfileItem.create(EConfigType.VLESS).apply {
+                server = "192.0.2.1"
+                serverPort = "443"
+                security = AppConfig.TLS
+                sni = "example.com"
+                dialMode = own
+            }
+            val content = AetherCoreManager.exitConfiguration(
+                AetherExit(node = "exit"), configuration = null, logLevel = "warning", forLatencyTest = forLatencyTest,
+            ) {
+                CoreOutboundBuilder.nodeOf(profile, CoreOutboundBuilder::convert)
+            }
+            val outbounds = JsonUtil.parseString(content)!!.getAsJsonArray("outbounds")
+            return outbounds.single().asJsonObject.getAsJsonObject("streamSettings").getAsJsonObject("sockopt")?.get("dialMode")?.asString
+        }
+
+        assertNull(dialModeInExit(null))
+        assertEquals(DEFAULT_DECOY222, dialModeInExit(DEFAULT_DECOY222))
+        assertEquals(DEFAULT_DECOY222, dialModeInExit(null, forLatencyTest = false))
     }
 
     @Test

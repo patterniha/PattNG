@@ -1,5 +1,6 @@
 package com.v2ray.ang.core
 
+import android.util.Log
 import com.tencent.mmkv.MMKV
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.V2rayConfig.OutboundBean
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
@@ -20,11 +22,12 @@ import org.mockito.MockMakers
 import org.mockito.Mockito
 import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.whenever
 
 /**
- * Unit tests for CoreOutboundBuilder.applyDialMode: dialMode must land in
- * streamSettings.sockopt without discarding the other sockopt options.
+ * Tests for outbound configuration built from a profile and global settings.
  */
 class CoreOutboundBuilderTest {
 
@@ -599,7 +602,257 @@ class CoreOutboundBuilderTest {
         assertNull(CoreOutboundBuilder.convert(aether)?.streamSettings?.sockopt?.tcpUserTimeout)
     }
 
+    private fun convertDecoy222Profile(
+        network: String = "tcp",
+        security: String = AppConfig.TLS,
+        alpn: String? = null,
+        finalMask: String? = null,
+        type: EConfigType = EConfigType.VLESS,
+        dialMode: String? = null,
+    ) = checkNotNull(CoreOutboundBuilder.convert(ProfileItem.create(type).apply {
+        server = "192.0.2.1"
+        serverPort = "443"
+        sni = "example.com"
+        this.network = network
+        this.security = security
+        this.alpn = alpn
+        this.finalMask = finalMask
+        this.dialMode = dialMode
+    })).streamSettings!!
+
+    @Test
+    fun decoy222SniNormalizesHostNamesAndDefaultsBlankInput() {
+        assertEquals("chatgpt.com", CoreOutboundBuilder.decoy222SniOrNull("chatgpt.com"))
+        assertEquals("hcaptcha.com", CoreOutboundBuilder.decoy222SniOrNull(" hcaptcha.com. "))
+        for (raw in listOf("", "   ", null)) {
+            assertEquals("chatgpt.com", CoreOutboundBuilder.decoy222SniOrNull(raw), raw.toString())
+        }
+    }
+
+    @Test
+    fun decoy222SniRejectsIpLiteralsAndMalformedHostNames() {
+        val maxLengthName = List(3) { "a".repeat(63) }.joinToString(".") + "." + "b".repeat(61)
+        assertEquals(maxLengthName, CoreOutboundBuilder.decoy222SniOrNull(maxLengthName))
+        for (raw in listOf("1.2.3.4", "::1", "a_b.com", "-a.com", "a..b", "chatgpt.com..", maxLengthName + "b")) {
+            assertNull(CoreOutboundBuilder.decoy222SniOrNull(raw), raw)
+        }
+    }
+
+    @Test
+    fun globalDecoy222DefaultsToOff() {
+        val stream = convertDecoy222Profile()
+        assertNull(stream.sockopt?.dialMode)
+        assertNull(stream.finalmask)
+    }
+
+    @Test
+    fun globalDecoy222AddsTheDefaultDialModeWhateverTheSecurityOrTransport() = withDecoy222Settings {
+        // The core decides whether there is a TCP ClientHello to act on.
+        val plainTcp = convertDecoy222Profile(security = "none")
+        assertEquals(DEFAULT_DECOY222, plainTcp.sockopt?.dialMode)
+        assertNull(plainTcp.finalmask)
+        assertEquals(DEFAULT_DECOY222, convertDecoy222Profile("ws", AppConfig.TLS).sockopt?.dialMode)
+        assertEquals(DEFAULT_DECOY222, convertDecoy222Profile(security = AppConfig.REALITY).sockopt?.dialMode)
+        assertEquals(DEFAULT_DECOY222, convertDecoy222Profile("xhttp", alpn = "h3").sockopt?.dialMode)
+        assertEquals(DEFAULT_DECOY222, convertDecoy222Profile("xhttp", alpn = " h3 , ").sockopt?.dialMode)
+        for (network in listOf("raw", "tcp", "ws", "httpupgrade", "grpc", "xhttp", "quic", "http", "masque", "xdrive")) {
+            assertEquals(DEFAULT_DECOY222, convertDecoy222Profile(network).sockopt?.dialMode, network)
+            assertEquals(DEFAULT_DECOY222, convertDecoy222Profile(network, security = "none").sockopt?.dialMode, "$network, no security")
+        }
+    }
+
+    @Test
+    fun globalDecoy222LeavesGeneratedFinalMasksUnchanged() {
+        val kcpMask = checkNotNull(convertDecoy222Profile("kcp").finalmask)
+        val hysteriaMask = checkNotNull(convertDecoy222Profile(type = EConfigType.HYSTERIA2).finalmask)
+        withDecoy222Settings {
+            val kcp = convertDecoy222Profile("kcp")
+            val hysteria = convertDecoy222Profile(type = EConfigType.HYSTERIA2)
+            assertEquals(kcpMask, kcp.finalmask)
+            assertEquals(hysteriaMask, hysteria.finalmask)
+            assertEquals(DEFAULT_DECOY222, kcp.sockopt?.dialMode)
+            assertEquals(DEFAULT_DECOY222, hysteria.sockopt?.dialMode)
+        }
+    }
+
+    @Test
+    fun globalDecoy222KeepsTheProfilesOwnFinalMask() = withDecoy222Settings {
+        val own = """{"tcp":[{"type":"fragment","settings":{"packets":"tlshello"}}]}"""
+        val stream = convertDecoy222Profile(finalMask = own)
+        assertEquals(JsonUtil.parseString(own), stream.finalmask)
+        assertEquals(DEFAULT_DECOY222, stream.sockopt?.dialMode)
+    }
+
+    @Test
+    fun globalDecoy222SkipsAnAetherProfile() = withDecoy222Settings {
+        val stream = convertDecoy222Profile(type = EConfigType.AETHER)
+        assertNull(stream.sockopt?.dialMode)
+        assertNull(stream.finalmask)
+    }
+
+    @Test
+    fun globalDecoy222ReplacesAProfileOobOrTtlDialModeButKeepsItsDecoy222() = withDecoy222Settings {
+        // The core refuses Decoy222 beside oob or ttl, so the switch wins over them.
+        assertEquals(DEFAULT_DECOY222, convertDecoy222Profile(dialMode = "oob.0").sockopt?.dialMode)
+        assertEquals(DEFAULT_DECOY222, convertDecoy222Profile(dialMode = "ttl.1,10").sockopt?.dialMode)
+        val own = "Decoy222.fullhello.auto.example.com"
+        assertEquals(own, convertDecoy222Profile(dialMode = own).sockopt?.dialMode)
+        // A blank dialMode is none, as applyDialMode reads it.
+        assertEquals(DEFAULT_DECOY222, convertDecoy222Profile(dialMode = " ").sockopt?.dialMode)
+    }
+
+    @Test
+    fun removingGlobalDecoy222GivesBackTheDialModeItReplaced() = withDecoy222Settings {
+        val outbound = checkNotNull(CoreOutboundBuilder.convert(ProfileItem.create(EConfigType.VLESS).apply {
+            server = "192.0.2.1"
+            serverPort = "443"
+            security = AppConfig.TLS
+            sni = "example.com"
+            dialMode = "oob.0"
+        }))
+        assertEquals(DEFAULT_DECOY222, outbound.streamSettings?.sockopt?.dialMode)
+        CoreOutboundBuilder.removeGlobalDecoy222(outbound)
+        assertEquals("oob.0", outbound.streamSettings?.sockopt?.dialMode)
+        assertFalse(JsonUtil.toJson(outbound).contains("globalDecoy222"))
+    }
+
+    @Test
+    fun globalDecoy222LeavesAWireguardOutboundWithoutStreamSettings() = withDecoy222Settings {
+        // WireGuard runs over UDP; leave its missing stream settings alone.
+        val wireguard = ProfileItem.create(EConfigType.WIREGUARD).apply {
+            server = "192.0.2.1"
+            serverPort = "51820"
+            secretKey = "secret"
+            publicKey = "public"
+        }
+        assertNull(checkNotNull(CoreOutboundBuilder.convert(wireguard)).streamSettings)
+    }
+
+    @Test
+    fun globalDecoy222TrimsTheDecoyAndFallsBackForBlankOrInvalidValues() {
+        withDecoy222Settings(" hcaptcha.com ") {
+            assertEquals("Decoy222.auto.hcaptcha.com", convertDecoy222Profile().sockopt?.dialMode)
+        }
+        withDecoy222Settings(" ") {
+            assertEquals(DEFAULT_DECOY222, convertDecoy222Profile().sockopt?.dialMode)
+        }
+        for (invalid in listOf(
+            "bad name", "https://example.com", "192.0.2.1", "bad..name", "éxample.com", "a".repeat(64) + ".com",
+            ".", "a..b", "chatgpt.com..", "192.0.2.1.",
+        )) {
+            mockStatic(Log::class.java).use { log ->
+                withDecoy222Settings(invalid) {
+                    assertEquals(DEFAULT_DECOY222, convertDecoy222Profile().sockopt?.dialMode, invalid)
+                    log.verify { Log.println(eq(Log.WARN), eq(AppConfig.TAG), any()) }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun removingGlobalDecoy222PreservesOtherSockoptFields() = withDecoy222Settings {
+        val profile = ProfileItem.create(EConfigType.VLESS)
+        val stream = OutboundBean.StreamSettingsBean()
+        val outbound = OutboundBean(protocol = "vless", streamSettings = stream)
+        val sockopt = outbound.ensureSockopt().apply { tcpUserTimeout = 10000 }
+        CoreOutboundBuilder.applyGlobalDecoy222(outbound, profile)
+        assertEquals(DEFAULT_DECOY222, stream.sockopt?.dialMode)
+        assertEquals(10000, stream.sockopt?.tcpUserTimeout)
+
+        sockopt.dialerProxy = "next"
+        CoreOutboundBuilder.removeGlobalDecoy222(outbound)
+        assertEquals(OutboundBean.StreamSettingsBean.SockoptBean(tcpUserTimeout = 10000, dialerProxy = "next"), stream.sockopt)
+    }
+
+    @Test
+    fun removingGlobalDecoy222DropsOnlyTheEmptySockoptItCreated() = withDecoy222Settings {
+        val profile = ProfileItem.create(EConfigType.VLESS)
+        val stream = OutboundBean.StreamSettingsBean()
+        val outbound = OutboundBean(protocol = "vless", streamSettings = stream)
+        CoreOutboundBuilder.applyGlobalDecoy222(outbound, profile)
+        assertEquals(DEFAULT_DECOY222, stream.sockopt?.dialMode)
+        CoreOutboundBuilder.removeGlobalDecoy222(outbound)
+        assertNull(stream.sockopt)
+
+        val existing = outbound.ensureSockopt()
+        CoreOutboundBuilder.applyGlobalDecoy222(outbound, profile)
+        CoreOutboundBuilder.removeGlobalDecoy222(outbound)
+        assertSame(existing, stream.sockopt)
+        assertNull(existing.dialMode)
+    }
+
+    @Test
+    fun removingGlobalDecoy222KeepsAReplacementDialMode() = withDecoy222Settings {
+        val profile = ProfileItem.create(EConfigType.VLESS)
+        val stream = OutboundBean.StreamSettingsBean()
+        val outbound = OutboundBean(protocol = "vless", streamSettings = stream)
+        CoreOutboundBuilder.applyGlobalDecoy222(outbound, profile)
+        assertEquals(DEFAULT_DECOY222, stream.sockopt?.dialMode)
+        outbound.ensureSockopt().dialMode = "oob.0"
+        CoreOutboundBuilder.removeGlobalDecoy222(outbound)
+        assertEquals("oob.0", stream.sockopt?.dialMode)
+    }
+
+    @Test
+    fun globalDecoy222SerializesTheDialModeButNotItsMarker() = withDecoy222Settings {
+        val profile = ProfileItem.create(EConfigType.VLESS)
+        val outbound = OutboundBean(protocol = "vless", streamSettings = OutboundBean.StreamSettingsBean())
+        CoreOutboundBuilder.applyGlobalDecoy222(outbound, profile)
+        val json = JsonUtil.toJson(outbound)
+        assertEquals(DEFAULT_DECOY222, JsonUtil.parseString(json)!!.getAsJsonObject("streamSettings").getAsJsonObject("sockopt")?.get("dialMode")?.asString)
+        assertFalse(json.contains("globalDecoy222"))
+    }
+
+    @Test
+    fun globalDecoy222WritesTheDecoyWithoutItsOneTrailingDot() {
+        withDecoy222Settings("chatgpt.com.") {
+            assertEquals(DEFAULT_DECOY222, convertDecoy222Profile().sockopt?.dialMode)
+        }
+        withDecoy222Settings(" hcaptcha.com. ") {
+            assertEquals("Decoy222.auto.hcaptcha.com", convertDecoy222Profile().sockopt?.dialMode)
+        }
+    }
+
+    @Test
+    fun aSharedConfigLeavesTheGlobalDecoy222OutAndKeepsAProfilesOwnDialMode() = withDecoy222Settings {
+        fun outbound(mode: String?) = checkNotNull(CoreOutboundBuilder.convert(ProfileItem.create(EConfigType.VLESS).apply {
+            server = "192.0.2.1"
+            serverPort = "443"
+            sni = "example.com"
+            network = "tcp"
+            security = AppConfig.TLS
+            dialMode = mode
+        }))
+        val own = "Decoy222.fullhello.auto.hcaptcha.com"
+        val outbounds = listOf(outbound(null), outbound("oob.0"), outbound(own))
+        assertTrue(JsonUtil.toJson(outbounds).contains("Decoy222.auto.chatgpt.com"))
+        // as CoreConfigManager.getV2rayConfig does with forShare
+        outbounds.forEach(CoreOutboundBuilder::removeGlobalDecoy222)
+        val shared = JsonUtil.toJson(outbounds)
+        assertFalse(shared.contains("Decoy222.auto.chatgpt.com"))
+        assertTrue(shared.contains("oob.0") && shared.contains(own))
+    }
+
     companion object {
+        internal const val DEFAULT_DECOY222 = "Decoy222.auto.chatgpt.com"
+        private const val DECOY222_ENABLED = "pref_mirage_sni_enabled"
+        private const val DECOY222_SNI = "pref_mirage_sni_decoy"
+
+        internal fun withDecoy222Settings(decoy: String? = null, block: () -> Unit) {
+            // MmkvManager keeps the mock of whichever test class bound it first in a lazy property for the whole JVM,
+            // so stub that store, not this class's own: CoreConfigManagerTest shares this helper in any class order.
+            val delegate = MmkvManager::class.java.getDeclaredField("settingsStorage\$delegate").apply { isAccessible = true }
+            val store = (delegate.get(MmkvManager) as Lazy<*>).value as MMKV
+            doReturn(true).whenever(store).decodeBool(DECOY222_ENABLED, false)
+            doReturn(decoy ?: "chatgpt.com").whenever(store).decodeString(DECOY222_SNI, "chatgpt.com")
+            try {
+                block()
+            } finally {
+                doReturn(false).whenever(store).decodeBool(DECOY222_ENABLED, false)
+                doReturn("chatgpt.com").whenever(store).decodeString(DECOY222_SNI, "chatgpt.com")
+            }
+        }
+
         /**
          * The settings storage as a subclass-mocked handle, as SubscriptionIndexTest makes one: MMKV's decode
          * methods are native, which the default inline mock maker cannot stand in for, and MMKV.initialize

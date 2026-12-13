@@ -231,6 +231,14 @@
     <string name="title_pref_mux_concurrency">TCP 复用子连接数（可填 -1 至 1024）</string>
     <string name="title_pref_mux_xudp_concurrency">XUDP 复用子连接数（可填 -1 至 1024）</string>
     <string name="title_pref_mux_xudp_quic">QUIC 流量处理方式</string>
+
+    <string name="title_decoy222_settings">Decoy222 设置</string>
+    <string name="title_pref_decoy222_enabled">启用 SNI Mirage</string>
+    <string name="title_pref_decoy222_sni">诱饵 SNI</string>
+    <string name="acc_decoy222">Decoy222</string>
+    <string name="acc_decoy222_on">开启</string>
+    <string name="acc_decoy222_off">关闭</string>
+    <string name="error_decoy222_sni">请使用类似 chatgpt.com 的主机名</string>
     <string-array name="mux_xudp_quic_entries">
         <item>拒绝</item>
         <item>允许</item>

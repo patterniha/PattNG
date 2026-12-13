@@ -196,6 +196,7 @@ object AetherDelayTester {
             source = "aether-test",
             onOutput = {},
             configuration = configuration,
+            forLatencyTest = true,
         ) { output ->
             val needsWord = AetherCoreManager.readyNeedsWord(arguments) && AetherCoreManager.showsInfo(arguments)
             if (!awaitListening(port, output, deadline, needsWord)) {

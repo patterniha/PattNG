@@ -1,6 +1,8 @@
 package com.v2ray.ang.ui.mobile.main
 
 import android.graphics.Bitmap
+import com.v2ray.ang.AppConfig
+import com.v2ray.ang.core.CoreOutboundBuilder
 import com.v2ray.ang.dto.ConnectionTestResult
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
@@ -34,6 +36,10 @@ data class MainUiState(
     val locateTarget: LocateTarget? = null,
     val confirmRemove: Boolean = false,
     val doubleColumnDisplay: Boolean = false,
+
+    /** PattNG: the global Decoy222 setting the top bar's M chip shows and its dialog edits, see [MainAction.SetDecoy222]. */
+    val decoy222Enabled: Boolean = false,
+    val decoy222Sni: String = AppConfig.DEFAULT_DECOY222_SNI,
     val shareQRCodeBitmap: Bitmap? = null,
     /**
      * PattNG: a move of a profile the storage refused, still to be told, by a number of its own, so that a refusal set
@@ -90,12 +96,22 @@ sealed interface MainAction {
 
     data class ImportBatchConfig(val configText: String) : MainAction
 
+    /** PattNG: the M chip's dialog saved the global Decoy222 setting; [decoy] is already a valid name, see [decoy222NeedsRestart]. */
+    data class SetDecoy222(val enabled: Boolean, val decoy: String) : MainAction
+
     data class LocateHandled(val target: LocateTarget) : MainAction
     data object Exit : MainAction
 
     /** PattNG: the refusal of a move numbered [refusal], see [MainUiState.moveRefusal], was told. */
     data class MoveRefusalShown(val refusal: Int) : MainAction
 }
+
+/** PattNG: whether a running core must restart to act on a new global Decoy222 setting; the decoy counts only while on. */
+internal fun decoy222NeedsRestart(oldEnabled: Boolean, oldDecoy: String, enabled: Boolean, decoy: String): Boolean =
+    enabled != oldEnabled || (enabled && decoy222InUse(decoy) != decoy222InUse(oldDecoy))
+
+/** The decoy the core runs with for a stored [decoy]: the default for a blank or invalid one, lower case as the core reads it. */
+private fun decoy222InUse(decoy: String) = (CoreOutboundBuilder.decoy222SniOrNull(decoy) ?: AppConfig.DEFAULT_DECOY222_SNI).lowercase()
 
 /**
  * Events received from background V2Ray Core and Test services

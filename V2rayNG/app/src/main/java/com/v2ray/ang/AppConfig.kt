@@ -39,6 +39,9 @@ object AppConfig {
     const val PREF_MUX_CONCURRENCY = "pref_mux_concurrency"
     const val PREF_MUX_XUDP_CONCURRENCY = "pref_mux_xudp_concurrency"
     const val PREF_MUX_XUDP_QUIC = "pref_mux_xudp_quic"
+    // stored keys keep the setting's first name, so a saved setting survives the rename to Decoy222
+    const val PREF_DECOY222_ENABLED = "pref_mirage_sni_enabled"
+    const val PREF_DECOY222_SNI = "pref_mirage_sni_decoy"
     const val PREF_HYSTERIA_PORT_HOPPING_INTERVAL = "pref_hysteria_port_hopping_interval"
     const val PREF_OBSERVATORY_LEAST_PING_INTERVAL = "pref_observatory_least_ping_interval"
     const val PREF_OBSERVATORY_LEAST_LOAD_INTERVAL = "pref_observatory_least_load_interval"
@@ -246,6 +249,7 @@ object AppConfig {
     const val DEFAULT_VPN_BYPASS_LAN = "1"
     const val DEFAULT_HEV_TUNNEL_LOGLEVEL = "warn"
     const val DEFAULT_MUX_XUDP_CONCURRENCY = "8"
+    const val DEFAULT_DECOY222_SNI = "chatgpt.com"
 
     /** Message constants for communication. */
     const val MSG_REGISTER_CLIENT = 1

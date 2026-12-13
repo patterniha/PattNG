@@ -836,12 +836,13 @@ object AetherCoreManager {
         onOutput: (String) -> Unit,
         keysDir: File? = null,
         configuration: String? = null,
+        forLatencyTest: Boolean = false,
         block: suspend (output: ReceiveChannel<String>) -> T?,
     ): T? = throughExit(
         turns = exitTurns,
         open = {
             val logLevel = MmkvManager.decodeSettingsString(AppConfig.PREF_LOGLEVEL) ?: DEFAULT_XRAY_LOG_LEVEL
-            val exitConfiguration = exitConfiguration(exit, configuration, logLevel)
+            val exitConfiguration = exitConfiguration(exit, configuration, logLevel, forLatencyTest = forLatencyTest)
             if (exitConfiguration == null) {
                 LogUtil.w(AppConfig.TAG, "AetherCore: the exit-node $source dials out through gives no outbound: no profile or several have its name, it gives none, or its ECH outbound is unusable; no core runs")
                 null
@@ -947,16 +948,18 @@ object AetherCoreManager {
      * [CoreOutboundBuilder.toOutboundAetherExit], with the ECH outbound of a node linked as in a session,
      * which logs at [logLevel], the Xray log level of the app, should it start the shared Xray of the
      * process. Null when the node [nodeOutbound] looks up gives none, see [ExitNodeOutbound.Problem], or its
-     * ECH outbound is unusable.
+     * ECH outbound is unusable. For a latency test, omit the global Decoy222 dialMode from a freshly built exit.
      */
     internal fun exitConfiguration(
         exit: AetherExit,
         configuration: String?,
         logLevel: String,
+        forLatencyTest: Boolean = false,
         nodeOutbound: (String) -> ExitNodeOutbound = CoreOutboundBuilder::toOutboundOfNode,
     ): String? {
         configuration?.takeIf(::hasExitNode)?.let { return it }
         val exitNode = CoreOutboundBuilder.toOutboundAetherExit(exit, nodeOutbound) ?: return null
+        if (forLatencyTest) CoreOutboundBuilder.removeGlobalDecoy222(exitNode)
         val config = V2rayConfig(
             log = V2rayConfig.LogBean(loglevel = logLevel),
             inbounds = arrayListOf(),

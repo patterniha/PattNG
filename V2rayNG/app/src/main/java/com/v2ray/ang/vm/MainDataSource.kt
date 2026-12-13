@@ -26,6 +26,12 @@ interface MainDataSource : Closeable {
     fun getConfirmRemove(): Boolean
     fun getDoubleColumnDisplay(): Boolean
 
+    fun getDecoy222Enabled(): Boolean
+    fun getDecoy222Sni(): String
+
+    /** PattNG: stores the global Decoy222 setting; the main screen restarts a running service itself. */
+    fun setDecoy222(enabled: Boolean, decoy: String)
+
     /** The items of the string array [resId], as the app's language has them. */
     fun getStringArray(resId: Int): List<String>
 

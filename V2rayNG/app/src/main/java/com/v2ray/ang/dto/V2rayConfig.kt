@@ -137,7 +137,6 @@ data class V2rayConfig(
             val dsSettings: Any? = null,
             var sockopt: SockoptBean? = null
         ) {
-
             data class TcpSettingsBean(
                 var header: HeaderBean = HeaderBean(),
                 val acceptProxyProtocol: Boolean? = null
@@ -216,7 +215,17 @@ data class V2rayConfig(
                 var dialMode: String? = null,
                 // PattNG: milliseconds, after dialMode (TcpUserTimeoutRule)
                 var tcpUserTimeout: Int? = null,
-            )
+            ) {
+                // Track only what the global setting added; neither marker belongs in the core config.
+                @Transient
+                internal var globalDecoy222DialMode: String? = null
+
+                @Transient
+                internal var globalDecoy222CreatedSockopt: Boolean = false
+
+                @Transient
+                internal var globalDecoy222ReplacedDialMode: String? = null
+            }
 
             data class HappyEyeballsBean(
                 var prioritizeIPv6: Boolean? = null,

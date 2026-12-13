@@ -230,6 +230,14 @@
     <string name="title_pref_mux_concurrency">Conexões TCP (intervalo de -1 a 1024)</string>
     <string name="title_pref_mux_xudp_concurrency">Conexões XUDP (intervalo de -1 a 1024)</string>
     <string name="title_pref_mux_xudp_quic">Tratamento do QUIC no túnel mux</string>
+
+    <string name="title_decoy222_settings">Configurações de Decoy222</string>
+    <string name="title_pref_decoy222_enabled">Ativar SNI Mirage</string>
+    <string name="title_pref_decoy222_sni">SNI falso</string>
+    <string name="acc_decoy222">Decoy222</string>
+    <string name="acc_decoy222_on">Ativado</string>
+    <string name="acc_decoy222_off">Desativado</string>
+    <string name="error_decoy222_sni">Use um nome de host, como chatgpt.com</string>
     <string-array name="mux_xudp_quic_entries">
         <item>reject</item>
         <item>allow</item>

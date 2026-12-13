@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.ConnectionTestResult
 import com.v2ray.ang.dto.TestServiceMessage
 import com.v2ray.ang.dto.entities.ProfileItem
@@ -98,6 +99,17 @@ class MainViewModelServersChangedTest {
         override fun setSelectServer(guid: String) = Unit
         override fun getConfirmRemove() = false
         override fun getDoubleColumnDisplay() = false
+
+        /** The global Decoy222 setting as stored, and the writes of it, as the enabled flag and the decoy. */
+        @Volatile
+        var decoy222 = false to AppConfig.DEFAULT_DECOY222_SNI
+        val decoy222Writes: MutableList<Pair<Boolean, String>> = Collections.synchronizedList(mutableListOf())
+        override fun getDecoy222Enabled() = decoy222.first
+        override fun getDecoy222Sni() = decoy222.second
+        override fun setDecoy222(enabled: Boolean, decoy: String) {
+            decoy222 = enabled to decoy
+            decoy222Writes += enabled to decoy
+        }
         override fun getStringArray(resId: Int) = emptyList<String>()
         override fun getSubscriptions() = buildList {
             if (showAllGroup) add(SubscriptionCache("", SubscriptionItem(remarks = "All")))
@@ -558,6 +570,37 @@ class MainViewModelServersChangedTest {
         // Shown anew once the move is stored, filtered: the move kept, b filtered out.
         viewModel.awaitServers("c", "a")
         assertEquals(listOf("c", "a", "b"), source.serverGuids)
+    }
+
+    @Test
+    fun theDecoy222SettingStartsAsStoredAndASetActionStoresAndShowsIt() = runBlocking {
+        val source = FakeSource()
+        source.decoy222 = true to "hcaptcha.com"
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
+        assertEquals(true, viewModel.uiState.value.decoy222Enabled)
+        assertEquals("hcaptcha.com", viewModel.uiState.value.decoy222Sni)
+
+        viewModel.onAction(MainAction.SetDecoy222(false, "example.org"))
+
+        assertEquals(listOf(false to "example.org"), source.decoy222Writes.toList())
+        assertEquals(false, viewModel.uiState.value.decoy222Enabled)
+        assertEquals("example.org", viewModel.uiState.value.decoy222Sni)
+    }
+
+    @Test
+    fun refreshingTheUiSettingsReadsADecoy222ChangeMadeAwayFromTheScreen() = runBlocking {
+        val source = FakeSource()
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
+        assertEquals(false, viewModel.uiState.value.decoy222Enabled)
+        assertEquals("chatgpt.com", viewModel.uiState.value.decoy222Sni)
+
+        // As the TV settings form writes it.
+        source.decoy222 = true to "hcaptcha.com"
+        viewModel.refreshUiSettings()
+
+        assertEquals(true, viewModel.uiState.value.decoy222Enabled)
+        assertEquals("hcaptcha.com", viewModel.uiState.value.decoy222Sni)
+        assertEquals(emptyList<Pair<Boolean, String>>(), source.decoy222Writes.toList())
     }
 
     private fun MainViewModel.shownServers(groupId: String = SUB) = serverGroupState(groupId).value.servers.map(ServersCache::guid)

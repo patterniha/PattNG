@@ -231,6 +231,14 @@
     <string name="title_pref_mux_concurrency">Số kết nối con TCP được ghép kênh (-1 đến 1024)</string>
     <string name="title_pref_mux_xudp_concurrency">Số kết nối con XUDP được ghép kênh (-1 đến 1024)</string>
     <string name="title_pref_mux_xudp_quic">Phương pháp xử lý lưu lượng QUIC</string>
+
+    <string name="title_decoy222_settings">Cài đặt Decoy222</string>
+    <string name="title_pref_decoy222_enabled">Bật SNI Mirage</string>
+    <string name="title_pref_decoy222_sni">SNI mồi</string>
+    <string name="acc_decoy222">Decoy222</string>
+    <string name="acc_decoy222_on">Bật</string>
+    <string name="acc_decoy222_off">Tắt</string>
+    <string name="error_decoy222_sni">Dùng tên máy chủ như chatgpt.com</string>
     <string-array name="mux_xudp_quic_entries">
         <item>Từ chối</item>
         <item>Cho phép</item>

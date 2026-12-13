@@ -231,6 +231,14 @@
     <string name="title_pref_mux_concurrency">اتصالات TCP (محدوده -1 تا 1024)</string>
     <string name="title_pref_mux_xudp_concurrency">اتصالات XUDP (محدوده -1 تا 1024)</string>
     <string name="title_pref_mux_xudp_quic">مدیریت QUIC در تونل MUX</string>
+
+    <string name="title_decoy222_settings">تنظیمات Decoy222</string>
+    <string name="title_pref_decoy222_enabled">فعال کردن SNI Mirage</string>
+    <string name="title_pref_decoy222_sni">SNI فریبنده</string>
+    <string name="acc_decoy222">Decoy222</string>
+    <string name="acc_decoy222_on">روشن</string>
+    <string name="acc_decoy222_off">خاموش</string>
+    <string name="error_decoy222_sni">از نام میزبانی مانند chatgpt.com استفاده کنید</string>
     <string-array name="mux_xudp_quic_entries">
         <item>رد کردن</item>
         <item>مجاز</item>

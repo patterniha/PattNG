@@ -401,9 +401,11 @@
          as Xray reads it: as it is written. -->
     <string-array name="dial_mode_preset_names" translatable="false">
         <item>oob</item>
+        <item>Decoy222 (chatgpt.com)</item>
     </string-array>
     <string-array name="dial_mode_preset_values" translatable="false">
         <item>oob.0</item>
+        <item>Decoy222.auto.chatgpt.com</item>
     </string-array>
 
 </resources>
