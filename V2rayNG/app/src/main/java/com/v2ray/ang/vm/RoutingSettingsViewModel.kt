@@ -94,8 +94,15 @@ class RoutingSettingsViewModel(
         store { source.moveRule(fromId, toId) }
     }
 
-    /** PattNG: [reload], as the TV list asks for it when it shows again. */
-    internal fun reloadInBackground() = reload()
+    /**
+     * PattNG: [reload], as the TV list asks for it when it shows again, shown as loading until the rules read are shown:
+     * the list waits for that to put the focus back. Not while an import runs, which reads them anew itself.
+     */
+    internal fun reloadInBackground() {
+        if (isLoading.value) return
+        reload()
+        launchLoading { while (isReloading) reloadJob?.join() }
+    }
 
     /**
      * PattNG: returns once what the lists asked to store before is stored, see [storage]: the TV list waits so before it

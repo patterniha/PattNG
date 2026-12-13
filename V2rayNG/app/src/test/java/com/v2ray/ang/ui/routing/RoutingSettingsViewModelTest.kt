@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -86,6 +87,10 @@ class RoutingSettingsViewModelTest {
     @OptIn(ExperimentalCoroutinesApi::class)
     @AfterEach
     fun tearDown() {
+        // Every list reads and writes the stored rules in one turn, see RoutingSettingsViewModel: a read or a write a
+        // failed test left waiting ends, for the next test's list to have its turn.
+        source.loadGate?.complete(Unit)
+        source.writeGate?.complete(Unit)
         Dispatchers.resetMain()
     }
 
@@ -100,6 +105,24 @@ class RoutingSettingsViewModelTest {
 
         assertEquals(listOf(a, b), viewModel.rulesetsFlow.value)
         assertEquals(1, source.loads)
+    }
+
+    @Test
+    fun aReloadTheTvListAsksForIsShownAsLoadingUntilTheRulesReadAreShown() {
+        val viewModel = viewModel()
+        val read = CompletableDeferred<Unit>()
+        source.loadGate = read
+
+        viewModel.reloadInBackground()
+        // Asked again while it loads, as by an import that runs, it reads nothing more.
+        viewModel.reloadInBackground()
+
+        assertTrue(viewModel.isLoading.value)
+        assertTrue(viewModel.rulesetsFlow.value.isEmpty())
+        assertEquals(1, source.loads)
+        read.complete(Unit)
+        assertEquals(listOf(a, b), viewModel.rulesetsFlow.value)
+        assertFalse(viewModel.isLoading.value)
     }
 
     @Test
