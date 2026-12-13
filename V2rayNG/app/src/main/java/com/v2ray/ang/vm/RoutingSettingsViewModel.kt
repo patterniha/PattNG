@@ -35,9 +35,6 @@ class RoutingSettingsViewModel(
     private val _rulesetsFlow = MutableStateFlow<List<RulesetItem>>(emptyList())
     val rulesetsFlow: StateFlow<List<RulesetItem>> = _rulesetsFlow.asStateFlow()
 
-    /** PattNG: the reads and writes of the stored rules, off the main thread, one at a time, in the order asked for. */
-    private val storage = Mutex()
-
     /** PattNG: the reading of the rules the screen asked for last, see [reload]. */
     private var reloadJob: Job? = null
 
@@ -97,6 +94,40 @@ class RoutingSettingsViewModel(
         store { source.moveRule(fromId, toId) }
     }
 
+    /** PattNG: [reload], as the TV list asks for it when it shows again. */
+    internal fun reloadInBackground() = reload()
+
+    /**
+     * PattNG: returns once what the lists asked to store before is stored, see [storage]: the TV list waits so before it
+     * opens the editor, an import or an export.
+     */
+    internal suspend fun awaitRuleEdits() = storage.withLock { }
+
+    /** PattNG: turns the rule of [id] on or off, see [update]. */
+    internal fun setRuleEnabled(id: String, enabled: Boolean) {
+        val rule = rulesets.firstOrNull { it.id == id } ?: return
+        if (rule.enabled != enabled) update(rule.copy(enabled = enabled))
+    }
+
+    /**
+     * PattNG: takes the rule of [id] off the list shown and off the stored list, by its id, as [update] stores a rule; not
+     * while the rules are read anew; stored even when the screen closes right after.
+     */
+    internal fun removeRule(id: String) {
+        val index = rulesets.indexOfFirst { it.id == id }
+        if (isReloading || index < 0) return
+        rulesets.removeAt(index)
+        _rulesetsFlow.value = rulesets.toList()
+        store { source.removeRule(id) }
+    }
+
+    /** PattNG: moves the rule of [id] by [offset] places, to where the rule there stands, see [move]. */
+    internal fun moveRule(id: String, offset: Int) {
+        val from = rulesets.indexOfFirst { it.id == id }
+        if (from < 0) return
+        move(id, rulesets.getOrNull(from + offset)?.id ?: return)
+    }
+
     /**
      * PattNG: the rules as stored once what the screen asked to store before is, read off the main thread, see
      * [RoutingSettingsSource.loadRules]: for an export, which the list shown may lag behind, while it is read anew.
@@ -106,9 +137,16 @@ class RoutingSettingsViewModel(
     private val isReloading: Boolean
         get() = reloadJob?.isActive == true
 
-    /** Runs [write] in its turn, to its end even when the screen is gone by then, which a change shown is owed. */
-    private fun store(write: suspend () -> Unit) {
-        viewModelScope.launch { withContext(NonCancellable) { storage.withLock { write() } } }
+    /**
+     * Runs [write] in its turn, to its end even when the screen is gone by then, which a change shown is owed. PattNG: a
+     * change the storage refused is told, and the rules are read anew, to show them as stored.
+     */
+    private fun store(write: suspend () -> Boolean) {
+        viewModelScope.launch {
+            if (withContext(NonCancellable) { storage.withLock { write() } }) return@launch
+            toastError(R.string.toast_failure)
+            reload()
+        }
     }
 
     fun importPredefined(type: RoutingType) {
@@ -189,5 +227,13 @@ class RoutingSettingsViewModel(
                 toastError(R.string.toast_failure)
             }
         }
+    }
+
+    private companion object {
+        /**
+         * PattNG: the reads and writes of the stored rules, off the main thread, one at a time, in the order asked for, of
+         * every list: one opened anew reads after what the one before it asked to store.
+         */
+        val storage = Mutex()
     }
 }
