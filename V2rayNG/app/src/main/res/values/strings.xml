@@ -616,6 +616,7 @@
     <string name="aether_lab_protocol">Protocol</string>
     <string name="aether_lab_transport">Transport</string>
     <string name="aether_lab_masque_sni">MASQUE SNI</string>
+    <string name="aether_hint_masque_sni">One name, a comma-separated list, or auto for Cloudflare\'s own names; a scan puts the name that answered first</string>
     <string name="aether_lab_scan_mode">Scan mode</string>
     <string name="aether_lab_obfuscation">Obfuscation</string>
     <string name="aether_lab_ip_version">IP version</string>
@@ -646,6 +647,8 @@
     <string name="aether_lab_wiw_inner">Inner hop</string>
     <string name="aether_hint_endpoint">Leave blank to scan</string>
     <string name="aether_hint_gool_peer">Leave blank for the endpoint WARP assigns</string>
+    <string name="aether_lab_nat64" translatable="false">NAT64</string>
+    <string name="aether_hint_nat64">How WireGuard reaches its endpoint. Default: through a public NAT64 in NL, GB, FI or US that the exit location allows, whose country becomes the exit. off dials it directly; or name countries (NL,GB) or IPv6 /96 prefixes</string>
     <string name="aether_action_scan">Scan for an endpoint</string>
     <string name="aether_action_scanning">Scanning…</string>
     <string name="aether_scan_success">Endpoint found</string>
@@ -664,11 +667,16 @@
     <string name="aether_listen_port_shared">The Aether command tells the core to listen on %1$d with two of its listeners (a listener the command leaves out still listens: the one the app dials on the Aether listen port, any other on the core\'s default, 1819, 1820 or 1821); give each listener a port of its own</string>
     <string name="aether_lab_psiphon">Psiphon</string>
     <string name="aether_lab_psiphon_mode">Psiphon connection</string>
+    <string name="aether_lab_psiphon_tactics">Psiphon tactics</string>
+    <string name="aether_hint_psiphon_tactics">Settings Psiphon fetches for your network before it connects. Automatic leaves them off, as Psiphon always runs behind a proxy here</string>
     <string name="aether_lab_psiphon_cdn_ips">CDN fronting IPs</string>
     <string name="aether_lab_psiphon_cdn_sni">CDN fronting server names</string>
     <string name="aether_hint_psiphon_list">Comma-separated; leave blank for the built-in list</string>
     <string name="aether_lab_psiphon_region">Exit country</string>
     <string name="aether_psiphon_region_any">Any country</string>
+    <string name="aether_lab_handshake_via">Handshake through Psiphon</string>
+    <string name="aether_handshake_via_off">Off</string>
+    <string name="aether_hint_handshake_via">Psiphon in this country makes the HTTP/3 handshake; the connection then moves to your line at full speed, and WARP\'s exit stays in that country. Psiphon there has to reach the Cloudflare node your line reaches (from Iran, DE does). Connecting takes longer</string>
     <string name="aether_lab_psiphon_bundled_list">Start from the bundled server list</string>
     <string name="aether_hint_psiphon_bundled_list">On: Psiphon dials the servers in psiphon_servers.dat at once and fetches a fresh list only when they fail. Off: it fetches a fresh list before its first connection, so the list must be reachable, as it is behind WARP</string>
     <string name="aether_action_clear_psiphon">Clear Psiphon data</string>
@@ -693,13 +701,14 @@
     <string name="aether_lab_ech_domain">ECH domain</string>
     <string name="aether_invalid_ech_dns">The ECH DNS must be udp://IP, tcp://IP or the https:// address of a DNS-over-HTTPS server</string>
     <string name="aether_invalid_ech_domain">The ECH domain must be a domain name, such as cloudflare-ech.com</string>
-    <string name="aether_invalid_masque_sni">The MASQUE SNI must be a domain name, such as chatgpt.com</string>
+    <string name="aether_invalid_masque_sni">The MASQUE SNI must be a domain name such as chatgpt.com, a comma-separated list of them, or auto</string>
     <string name="aether_lab_dns">DNS inside the tunnel</string>
     <string name="aether_hint_dns">Comma-separated; leave blank for 1.1.1.1 and 1.0.0.1</string>
     <string name="aether_invalid_dns">Write resolver addresses such as 1.1.1.1 or 10.0.0.1:5353, separated by commas</string>
     <string name="aether_lab_exit_loc">Exit location</string>
     <string name="aether_hint_exit_loc">DE,SE allows only those; !IR,RU refuses those; blank accepts any</string>
     <string name="aether_invalid_exit_loc">Write two-letter country codes separated by commas, with a leading ! to refuse them</string>
+    <string name="aether_invalid_nat64">NAT64 takes off, the countries NL, GB, FI and US, or IPv6 /96 prefixes, separated by commas</string>
     <string name="aether_lab_tor_relays">Bridge sources</string>
     <string name="aether_lab_other_settings">Other settings</string>
     <string name="aether_lab_command">Aether command</string>
@@ -745,6 +754,8 @@
     <string name="aether_keys_lab_enroll_address">API address</string>
     <string name="aether_keys_hint_ech">Hides the server name of the calls to the WARP API; without a usable ECH key, no WARP key is requested</string>
     <string name="aether_lab_fingerprint">Fingerprint</string>
+    <string name="aether_lab_opener">Opener</string>
+    <string name="aether_hint_opener">Sent ahead of every HTTP/3 handshake, so that a network that cuts unknown UDP flows lets it through like a call</string>
     <string name="aether_keys_invalid_enroll_address">The API address must be an IP address or a domain name, with or without a port, such as 188.114.97.6:443 or [2606:4700::1]:8443</string>
     <string name="aether_keys_lab_api_sni">API server name (SNI)</string>
     <string name="aether_keys_lab_api_host">API host</string>
@@ -803,6 +814,17 @@
         <item>Automatic</item>
         <item>CDN fronting only</item>
         <item>Direct only</item>
+    </string-array>
+    <string-array name="aether_opener_entries">
+        <item>Automatic</item>
+        <item>STUN</item>
+        <item>QUIC v2</item>
+        <item>Off</item>
+    </string-array>
+    <string-array name="aether_psiphon_tactics_entries">
+        <item>Automatic</item>
+        <item>Off</item>
+        <item>On</item>
     </string-array>
     <string-array name="aether_tor_entries">
         <item>Off</item>

@@ -1230,4 +1230,175 @@ class AetherFmtTest {
             assertNull(AetherFmt.normalize(profile { aetherCommand = "aether --wg" }, takenPorts = setOf(10819), listenPort = 20808))
         }
     }
+
+    @Test
+    fun aListOfMasqueServerNamesOrAutoIsTakenTheWayTheCoreTakesIt() {
+        // A comma list, trimmed, each name once and the first as written; auto alone, in any case.
+        assertEquals("a.example,b.example", AetherFmt.masqueSniOf(" a.example , b.example "))
+        assertEquals("a.example.,b.example", AetherFmt.masqueSniOf("a.example.,b.example,a.example"))
+        assertEquals("auto", AetherFmt.masqueSniOf(" AUTO "))
+        // The core refuses an empty name, auto among names, and any name it would refuse alone.
+        for (refused in listOf("", " ", "a.example,", ",a.example", "a.example,,b.example", "auto,a.example", "a.example,1.1.1.1")) {
+            assertNull(AetherFmt.masqueSniOf(refused), refused)
+        }
+
+        val listed = profile { aetherMasqueSni = " www.cloudflare.com , chatgpt.com " }
+        assertNull(AetherFmt.normalize(listed))
+        assertEquals("www.cloudflare.com,chatgpt.com", listed.aetherMasqueSni)
+        val auto = profile { aetherMasqueSni = "Auto" }
+        assertNull(AetherFmt.normalize(auto))
+        assertEquals("auto", auto.aetherMasqueSni)
+        for (refused in listOf("auto,chatgpt.com", "chatgpt.com,,www.cloudflare.com", "chatgpt.com,1.1.1.1")) {
+            assertEquals(AetherFmt.Problem.INVALID_MASQUE_SNI, AetherFmt.normalize(profile { aetherMasqueSni = refused }), refused)
+        }
+
+        // The core is given the list as it stands, and a link carries it.
+        val arguments = AetherCoreManager.buildArguments(listed, 10819)
+        assertEquals("www.cloudflare.com,chatgpt.com", arguments[arguments.indexOf("--masque-sni") + 1])
+        assertEquals("www.cloudflare.com,chatgpt.com", AetherFmt.parse(link(listed))?.aetherMasqueSni)
+        assertEquals("auto", AetherFmt.parse(link(auto))?.aetherMasqueSni)
+        // A list the core would refuse is taken from no link.
+        val plain = link(profile {})
+        val stray = plain.substringBefore('#') + "&sni=auto%2Cchatgpt.com#" + plain.substringAfter('#')
+        assertNull(AetherFmt.parse(stray)?.aetherMasqueSni, stray)
+    }
+
+    @Test
+    fun theServerNameAScanMovedToGoesFirst() {
+        assertEquals("b.example,a.example,c.example", AetherFmt.withMasqueSniFirst("a.example,b.example,c.example", "b.example"))
+        // The core leaves out a trailing dot, so the name it reports stands for the one written with it.
+        assertEquals("b.example,a.example", AetherFmt.withMasqueSniFirst("a.example, b.example.", "b.example"))
+        // Auto's first name is another, so the name the scan reached gateways with stands alone.
+        assertEquals("imagedelivery.net", AetherFmt.withMasqueSniFirst("auto", "imagedelivery.net"))
+    }
+
+    @Test
+    fun theOpenerSurvivesTheRoundTripWhereAnHttp3HandshakeTakesIt() {
+        for (opener in listOf("stun", "quic-v2", "off")) {
+            assertEquals(opener, AetherFmt.parse(link(profile { aetherOpener = opener }))?.aetherOpener, opener)
+        }
+        // Automatic is the core's own choice and needs no word; one the app does not know reads as automatic.
+        assertFalse(link(profile { aetherOpener = "auto" }).contains("opener="))
+        val plain = link(profile {})
+        assertNull(AetherFmt.parse(plain.substringBefore('#') + "&opener=made-up#" + plain.substringAfter('#'))?.aetherOpener)
+        // MASQUE over HTTP/2 makes no HTTP/3 handshake, and WireGuard none at all.
+        assertFalse(link(profile { aetherTransport = AetherTransport.HTTP2.type; aetherOpener = "stun" }).contains("opener="))
+        assertFalse(link(profile { aetherProtocol = AetherProtocol.WIREGUARD.type; aetherOpener = "stun" }).contains("opener="))
+    }
+
+    @Test
+    fun nat64IsCheckedAndWrittenBackTheWayTheCoreReadsIt() {
+        assertEquals("", AetherFmt.nat64Of(" "))
+        assertEquals("", AetherFmt.nat64Of("Auto"))
+        assertEquals("off", AetherFmt.nat64Of(" OFF "))
+        assertEquals("NL,GB", AetherFmt.nat64Of(" nl , GB ,NL"))
+        assertEquals("FI,2a00:1098:2b::/96,[2a01:4f9:c010:3f02::]", AetherFmt.nat64Of("fi, 2a00:1098:2b::/96 ,[2a01:4f9:c010:3f02::]"))
+        // A country the core knows no public NAT64 in, a prefix of another length or with a scope, an empty item, or anything else.
+        for (refused in listOf("DE", "NL,,GB", "NL,", "64:ff9b::/64", "64:ff9b::%1", "1.1.1.1", "off,NL", "auto,NL", "Netherlands")) {
+            assertNull(AetherFmt.nat64Of(refused), refused)
+        }
+
+        val gool = profile { aetherProtocol = AetherProtocol.WG_OVER_MASQUE.type; aetherNat64 = " nl, us " }
+        assertNull(AetherFmt.normalize(gool))
+        assertEquals("NL,US", gool.aetherNat64)
+        val auto = profile { aetherProtocol = AetherProtocol.WG_OVER_MASQUE.type; aetherNat64 = "auto" }
+        assertNull(AetherFmt.normalize(auto))
+        assertNull(auto.aetherNat64)
+        assertEquals(
+            AetherFmt.Problem.INVALID_NAT64,
+            AetherFmt.normalize(profile { aetherProtocol = AetherProtocol.WG_OVER_MASQUE.type; aetherNat64 = "DE" }),
+        )
+        // Out of use it waits as written, trimmed, as the MASQUE server name does.
+        val waiting = profile { aetherNat64 = " DE " }
+        assertNull(AetherFmt.normalize(waiting))
+        assertEquals("DE", waiting.aetherNat64)
+
+        // A link carries it for WireGuard over MASQUE alone, and takes from none what the core would refuse.
+        assertEquals("NL,US", AetherFmt.parse(link(gool))?.aetherNat64)
+        assertNull(AetherFmt.parse(link(auto))?.aetherNat64)
+        assertFalse(link(waiting).contains("nat64="))
+        val plain = link(profile { aetherProtocol = AetherProtocol.WG_OVER_MASQUE.type })
+        assertNull(AetherFmt.parse(plain.substringBefore('#') + "&nat64=DE#" + plain.substringAfter('#'))?.aetherNat64)
+    }
+
+    @Test
+    fun theHandshakeRegionRidesAlongWhereTheCoreTakesItWithPsiphonsSettingsButTheExitCountry() {
+        val via = profile {
+            aetherHandshakeVia = " de "
+            aetherPsiphonMode = "cdn"
+            aetherPsiphonTactics = "on"
+            aetherPsiphonCdnIps = "1.1.1.1"
+            aetherPsiphonRegion = "NL"
+            aetherPsiphonBundledList = false
+        }
+        assertNull(AetherFmt.normalize(via))
+        assertEquals("DE", via.aetherHandshakeVia)
+        // Psiphon itself stays off; its settings are those of the Psiphon that makes the handshake, but the exit country.
+        assertNull(via.aetherPsiphon)
+        assertEquals("cdn", via.aetherPsiphonMode)
+        assertEquals("on", via.aetherPsiphonTactics)
+        assertEquals("1.1.1.1", via.aetherPsiphonCdnIps)
+        assertNull(via.aetherPsiphonRegion)
+        assertEquals(false, via.aetherPsiphonBundledList)
+
+        val text = link(via)
+        assertEquals("DE", query(text)["handshake_via"], text)
+        assertNull(query(text)["psiphon"], text)
+        assertNull(query(text)["region"], text)
+        val parsed = AetherFmt.parse(text)
+        assertEquals("DE", parsed?.aetherHandshakeVia)
+        assertEquals("cdn", parsed?.aetherPsiphonMode)
+        assertEquals("on", parsed?.aetherPsiphonTactics)
+        assertEquals(false, parsed?.aetherPsiphonBundledList)
+        assertEquals(text, link(parsed!!))
+
+        // Beside Psiphon of its own, Psiphon's exit country stays.
+        val both = profile { aetherHandshakeVia = "DE"; aetherPsiphon = "chain"; aetherPsiphonRegion = "nl" }
+        assertNull(AetherFmt.normalize(both))
+        assertEquals("NL", both.aetherPsiphonRegion)
+        assertEquals("DE", query(link(both))["handshake_via"])
+        assertEquals("NL", query(link(both))["region"])
+
+        // Where the core takes none, the region waits, out of use, and Psiphon's settings go with Psiphon.
+        val shapes = listOf<ProfileItem.() -> Unit>(
+            { aetherProtocol = AetherProtocol.WIREGUARD.type },
+            { aetherProtocol = AetherProtocol.GOOL.type },
+            { aetherTransport = AetherTransport.HTTP2.type },
+            { aetherIpVersion = AetherIpVersion.V6.type },
+        )
+        for (shape in shapes) {
+            val idle = profile { aetherHandshakeVia = "DE"; aetherPsiphonMode = "cdn"; shape() }
+            assertNull(AetherFmt.normalize(idle))
+            assertEquals("DE", idle.aetherHandshakeVia)
+            assertNull(idle.aetherPsiphonMode)
+            val idleText = link(idle)
+            assertFalse(idleText.contains("handshake_via="), idleText)
+            assertFalse(idleText.contains("psiphon"), idleText)
+            assertFalse("--handshake-via" in AetherCoreManager.buildArguments(idle, 10819))
+        }
+
+        // A proxy's URL could not go beside the upstream the app gives the core; a link gives none.
+        val plain = link(profile {})
+        val stray = plain.substringBefore('#') + "&handshake_via=socks5%3A%2F%2F127.0.0.1%3A1080#" + plain.substringAfter('#')
+        assertNull(AetherFmt.parse(stray)?.aetherHandshakeVia, stray)
+    }
+
+    @Test
+    fun psiphonTacticsRideWithPsiphonAndAutomaticNeedsNoWord() {
+        for (tactics in listOf("off", "on")) {
+            val config = profile { aetherPsiphon = "chain"; aetherPsiphonTactics = tactics }
+            assertNull(AetherFmt.normalize(config))
+            assertEquals(tactics, config.aetherPsiphonTactics)
+            assertEquals(tactics, AetherFmt.parse(link(config))?.aetherPsiphonTactics)
+        }
+        val auto = profile { aetherPsiphon = "chain"; aetherPsiphonTactics = "auto" }
+        assertNull(AetherFmt.normalize(auto))
+        assertNull(auto.aetherPsiphonTactics)
+        assertFalse(link(auto).contains("psiphon_tactics="))
+        // Without Psiphon they go with its other settings.
+        val off = profile { aetherPsiphonTactics = "on" }
+        assertFalse(link(off).contains("psiphon_tactics="))
+        assertNull(AetherFmt.normalize(off))
+        assertNull(off.aetherPsiphonTactics)
+    }
 }

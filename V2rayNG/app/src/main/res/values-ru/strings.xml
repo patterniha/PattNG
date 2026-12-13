@@ -617,6 +617,7 @@
     <string name="aether_lab_protocol">Протокол</string>
     <string name="aether_lab_transport">Транспорт</string>
     <string name="aether_lab_masque_sni">Имя сервера MASQUE (SNI)</string>
+    <string name="aether_hint_masque_sni">Одно имя, список через запятую или auto для собственных имён Cloudflare; сканирование ставит первым ответившее имя</string>
     <string name="aether_lab_scan_mode">Режим сканирования</string>
     <string name="aether_lab_obfuscation">Обфускация</string>
     <string name="aether_lab_ip_version">Версия IP</string>
@@ -642,6 +643,7 @@
     <string name="aether_lab_wiw_inner">Внутренний узел</string>
     <string name="aether_hint_endpoint">Оставьте пустым для сканирования</string>
     <string name="aether_hint_gool_peer">Оставьте пустым, чтобы использовать узел, назначенный WARP</string>
+    <string name="aether_hint_nat64">Как WireGuard достигает своего узла. По умолчанию — через публичный NAT64 в NL, GB, FI или US, разрешённый страной выхода; его страна становится выходом. off — напрямую; или укажите страны (NL,GB) или префиксы IPv6 /96</string>
     <string name="aether_action_scan">Найти сервер</string>
     <string name="aether_action_scanning">Сканирование…</string>
     <string name="aether_scan_success">Сервер найден</string>
@@ -660,11 +662,16 @@
     <string name="aether_listen_port_shared">Команда Aether велит ядру слушать %1$d двумя своими слушателями (слушатель, которого команда не указывает, всё равно слушает: тот, к которому подключается приложение, — порт прослушивания Aether, остальные — порт ядра по умолчанию: 1819, 1820 или 1821); дайте каждому слушателю свой порт</string>
     <string name="aether_lab_psiphon">Psiphon</string>
     <string name="aether_lab_psiphon_mode">Подключение Psiphon</string>
+    <string name="aether_lab_psiphon_tactics">Тактики Psiphon</string>
+    <string name="aether_hint_psiphon_tactics">Настройки, которые Psiphon получает для вашей сети перед подключением. В автоматическом режиме они выключены, так как здесь Psiphon всегда работает за прокси</string>
     <string name="aether_lab_psiphon_cdn_ips">IP-адреса CDN</string>
     <string name="aether_lab_psiphon_cdn_sni">Имена серверов CDN (SNI)</string>
     <string name="aether_hint_psiphon_list">Через запятую; пусто — встроенный список</string>
     <string name="aether_lab_psiphon_region">Страна выхода</string>
     <string name="aether_psiphon_region_any">Любая страна</string>
+    <string name="aether_lab_handshake_via">Рукопожатие через Psiphon</string>
+    <string name="aether_handshake_via_off">Выключено</string>
+    <string name="aether_hint_handshake_via">Psiphon в этой стране выполняет рукопожатие HTTP/3; затем соединение переходит на вашу линию на полной скорости, а выход WARP остаётся в этой стране. Psiphon там должен достигать того же узла Cloudflare, что и ваша линия (из Ирана DE достигает). Подключение занимает больше времени</string>
     <string name="aether_lab_psiphon_bundled_list">Начинать со встроенного списка серверов</string>
     <string name="aether_hint_psiphon_bundled_list">Вкл.: Psiphon сразу пробует серверы из psiphon_servers.dat и загружает свежий список, только если они не работают. Выкл.: загружает свежий список перед первым подключением, поэтому список должен быть доступен, например из-за WARP</string>
     <string name="aether_action_clear_psiphon">Очистить данные Psiphon</string>
@@ -689,13 +696,14 @@
     <string name="aether_lab_ech_domain">Домен ECH</string>
     <string name="aether_invalid_ech_dns">DNS для ECH должен быть udp://IP, tcp://IP или адресом https:// сервера DNS-over-HTTPS</string>
     <string name="aether_invalid_ech_domain">Домен ECH должен быть доменным именем, например cloudflare-ech.com</string>
-    <string name="aether_invalid_masque_sni">Имя сервера MASQUE (SNI) должно быть доменным именем, например chatgpt.com</string>
+    <string name="aether_invalid_masque_sni">Имя сервера MASQUE (SNI) должно быть доменным именем, например chatgpt.com, списком таких имён через запятую или auto</string>
     <string name="aether_lab_dns">DNS внутри туннеля</string>
     <string name="aether_hint_dns">Через запятую; оставьте пустым для 1.1.1.1 и 1.0.0.1</string>
     <string name="aether_invalid_dns">Укажите адреса резолверов, например 1.1.1.1 или 10.0.0.1:5353, через запятую</string>
     <string name="aether_lab_exit_loc">Страна выхода</string>
     <string name="aether_hint_exit_loc">DE,SE разрешает только эти страны; !IR,RU запрещает их; пустое поле принимает любую</string>
     <string name="aether_invalid_exit_loc">Укажите двухбуквенные коды стран через запятую, с ! в начале для запрета</string>
+    <string name="aether_invalid_nat64">NAT64 принимает off, страны NL, GB, FI и US или префиксы IPv6 /96 через запятую</string>
     <string name="aether_lab_tor_relays">Источники мостов</string>
     <string name="aether_lab_other_settings">Прочие настройки</string>
     <string name="aether_lab_command">Команда Aether</string>
@@ -741,6 +749,8 @@
     <string name="aether_keys_lab_enroll_address">Адрес API</string>
     <string name="aether_keys_hint_ech">Скрывает имя сервера в запросах к WARP API; без пригодного ключа ECH ключ WARP не запрашивается</string>
     <string name="aether_lab_fingerprint">Отпечаток</string>
+    <string name="aether_lab_opener">Открывающий пакет</string>
+    <string name="aether_hint_opener">Отправляется перед каждым рукопожатием HTTP/3, чтобы сеть, обрывающая незнакомые потоки UDP, пропускала его как звонок</string>
     <string name="aether_keys_invalid_enroll_address">Адрес API должен быть IP-адресом или доменным именем, с портом или без, например 188.114.97.6:443 или [2606:4700::1]:8443</string>
     <string name="aether_keys_lab_api_sni">Имя сервера API (SNI)</string>
     <string name="aether_keys_lab_api_host">Хост API</string>
@@ -799,6 +809,17 @@
         <item>Автоматически</item>
         <item>Только через CDN</item>
         <item>Только напрямую</item>
+    </string-array>
+    <string-array name="aether_opener_entries">
+        <item>Автоматически</item>
+        <item>STUN</item>
+        <item>QUIC v2</item>
+        <item>Выключено</item>
+    </string-array>
+    <string-array name="aether_psiphon_tactics_entries">
+        <item>Автоматически</item>
+        <item>Выключено</item>
+        <item>Включено</item>
     </string-array>
     <string-array name="aether_tor_entries">
         <item>Выключено</item>

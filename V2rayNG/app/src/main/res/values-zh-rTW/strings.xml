@@ -611,6 +611,7 @@
     <string name="aether_lab_protocol">協定</string>
     <string name="aether_lab_transport">傳輸</string>
     <string name="aether_lab_masque_sni">MASQUE 伺服器名稱 (SNI)</string>
+    <string name="aether_hint_masque_sni">一個名稱、以逗號分隔的清單，或 auto（使用 Cloudflare 自己的名稱）；掃描會把有回應的名稱放到最前</string>
     <string name="aether_lab_scan_mode">掃描模式</string>
     <string name="aether_lab_obfuscation">混淆</string>
     <string name="aether_lab_ip_version">IP 版本</string>
@@ -636,6 +637,7 @@
     <string name="aether_lab_wiw_inner">內層節點</string>
     <string name="aether_hint_endpoint">留空則自動掃描</string>
     <string name="aether_hint_gool_peer">留空則使用 WARP 指派的端點</string>
+    <string name="aether_hint_nat64">WireGuard 如何抵達其端點。預設：經由出口地區允許的 NL、GB、FI 或 US 的公共 NAT64，其所在國家即為出口。off 表示直連；也可填寫國家（NL,GB）或 IPv6 /96 前綴</string>
     <string name="aether_action_scan">掃描伺服器</string>
     <string name="aether_action_scanning">掃描中…</string>
     <string name="aether_scan_success">已找到伺服器</string>
@@ -654,11 +656,16 @@
     <string name="aether_listen_port_shared">Aether 命令讓核心以兩個監聽器監聽 %1$d（命令未寫出的監聽器仍會監聽：應用程式連線的那個在 Aether 監聽連接埠上，其他的在核心的預設連接埠上：1819、1820 或 1821）；請為每個監聽器指定各自的連接埠</string>
     <string name="aether_lab_psiphon">Psiphon</string>
     <string name="aether_lab_psiphon_mode">Psiphon 連線方式</string>
+    <string name="aether_lab_psiphon_tactics">Psiphon 策略</string>
+    <string name="aether_hint_psiphon_tactics">Psiphon 在連線前為你的網路取得的設定。自動模式下保持關閉，因為這裡的 Psiphon 總在代理之後執行</string>
     <string name="aether_lab_psiphon_cdn_ips">CDN 前置 IP</string>
     <string name="aether_lab_psiphon_cdn_sni">CDN 前置伺服器名稱 (SNI)</string>
     <string name="aether_hint_psiphon_list">以逗號分隔；留空使用內建清單</string>
     <string name="aether_lab_psiphon_region">出口國家/地區</string>
     <string name="aether_psiphon_region_any">任意國家/地區</string>
+    <string name="aether_lab_handshake_via">經 Psiphon 交握</string>
+    <string name="aether_handshake_via_off">關閉</string>
+    <string name="aether_hint_handshake_via">由該國家的 Psiphon 完成 HTTP/3 交握，隨後連線以全速轉到你的線路，WARP 出口仍在該國家。那裡的 Psiphon 必須能抵達你的線路所抵達的同一 Cloudflare 節點（從伊朗出發，DE 可以）。連線耗時較長</string>
     <string name="aether_lab_psiphon_bundled_list">從內建伺服器清單開始</string>
     <string name="aether_hint_psiphon_bundled_list">開啟：Psiphon 立即嘗試 psiphon_servers.dat 中的伺服器，僅在它們失敗時才取得新清單。關閉：在首次連線前先取得新清單，因此清單必須可存取，例如透過 WARP</string>
     <string name="aether_action_clear_psiphon">清除 Psiphon 資料</string>
@@ -683,13 +690,14 @@
     <string name="aether_lab_ech_domain">ECH 網域</string>
     <string name="aether_invalid_ech_dns">ECH DNS 必須是 udp://IP、tcp://IP 或 DNS-over-HTTPS 伺服器的 https:// 位址</string>
     <string name="aether_invalid_ech_domain">ECH 網域必須是網域名稱，例如 cloudflare-ech.com</string>
-    <string name="aether_invalid_masque_sni">MASQUE 伺服器名稱 (SNI) 必須是網域名稱，例如 chatgpt.com</string>
+    <string name="aether_invalid_masque_sni">MASQUE 伺服器名稱 (SNI) 必須是網域名稱（例如 chatgpt.com）、以逗號分隔的網域名稱清單，或 auto</string>
     <string name="aether_lab_dns">通道內 DNS</string>
     <string name="aether_hint_dns">以逗號分隔；留空則使用 1.1.1.1 和 1.0.0.1</string>
     <string name="aether_invalid_dns">請填寫解析器位址，例如 1.1.1.1 或 10.0.0.1:5353，以逗號分隔</string>
     <string name="aether_lab_exit_loc">出口地區</string>
     <string name="aether_hint_exit_loc">DE,SE 表示只允許這些；!IR,RU 表示拒絕這些；留空則接受任意</string>
     <string name="aether_invalid_exit_loc">請填寫以逗號分隔的兩位國家代碼，前加 ! 表示拒絕</string>
+    <string name="aether_invalid_nat64">NAT64 只接受 off、國家 NL、GB、FI 和 US，或以逗號分隔的 IPv6 /96 前綴</string>
     <string name="aether_lab_tor_relays">橋接來源</string>
     <string name="aether_lab_other_settings">其他設定</string>
     <string name="aether_lab_command">Aether 命令</string>
@@ -735,6 +743,8 @@
     <string name="aether_keys_lab_enroll_address">API 位址</string>
     <string name="aether_keys_hint_ech">隱藏 WARP API 請求中的伺服器名稱；沒有可用的 ECH 金鑰時不會請求 WARP 金鑰</string>
     <string name="aether_lab_fingerprint">Fingerprint</string>
+    <string name="aether_lab_opener">開場封包</string>
+    <string name="aether_hint_opener">在每次 HTTP/3 交握之前傳送，讓會切斷陌生 UDP 流量的網路把它當作通話放行</string>
     <string name="aether_keys_invalid_enroll_address">API 位址必須是 IP 位址或網域名稱，可帶連接埠，例如 188.114.97.6:443 或 [2606:4700::1]:8443</string>
     <string name="aether_keys_lab_api_sni">API 伺服器名稱 (SNI)</string>
     <string name="aether_keys_lab_api_host">API 主機</string>
@@ -793,6 +803,17 @@
         <item>自動</item>
         <item>僅 CDN 前置</item>
         <item>僅直連</item>
+    </string-array>
+    <string-array name="aether_opener_entries">
+        <item>自動</item>
+        <item>STUN</item>
+        <item>QUIC v2</item>
+        <item>關閉</item>
+    </string-array>
+    <string-array name="aether_psiphon_tactics_entries">
+        <item>自動</item>
+        <item>關閉</item>
+        <item>開啟</item>
     </string-array>
     <string-array name="aether_tor_entries">
         <item>關閉</item>

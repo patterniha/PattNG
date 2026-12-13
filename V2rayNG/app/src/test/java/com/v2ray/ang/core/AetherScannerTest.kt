@@ -169,4 +169,35 @@ class AetherScannerTest {
             )
         )
     }
+
+    @Test
+    fun theServerNameTheScanMovedToRidesWithTheEndpoint() {
+        val switch = logLine("[-] the scan reached gateways only with the server name imagedelivery.net; switching to it")
+        val masque = AetherScanner.matcher(AetherProtocol.MASQUE, exitRuled = false)
+        assertNull(masque(switch))
+        val found = masque(logLine("[+] selected MASQUE gateway 162.159.197.3:443 (rtt 84ms)"))
+        assertEquals(AetherEndpoint("162.159.197.3", 443), found?.endpoint)
+        assertEquals("imagedelivery.net", found?.masqueSni)
+
+        // Without a switch the scan kept the first name; a switch of the opener alone moves to no other name.
+        val kept = AetherScanner.matcher(AetherProtocol.MASQUE, exitRuled = false)
+        assertNull(kept(logLine("[-] the scan reached gateways only with the quic-v2 opener; switching to it")))
+        assertNull(kept(logLine("[+] selected MASQUE gateway 162.159.197.3:443 (rtt 84ms)"))?.masqueSni)
+
+        // With an exit rule the core may scan again and switch again; the last switch counts.
+        val ruled = AetherScanner.matcher(AetherProtocol.MASQUE, exitRuled = true)
+        assertNull(ruled(switch))
+        assertNull(ruled(logLine("[+] selected MASQUE gateway 162.159.197.3:443 (rtt 84ms)")))
+        assertNull(ruled(logLine("[-] exit location IR rejected (not IR)")))
+        assertNull(ruled(logLine("[-] the scan reached gateways only with the server name www.cloudflare.com; switching to it")))
+        assertNull(ruled(logLine("[+] selected MASQUE gateway 188.114.96.1:443 (rtt 90ms)")))
+        val accepted = ruled(logLine("[+] exit location DE accepted (not IR)"))
+        assertEquals(AetherEndpoint("188.114.96.1", 443), accepted?.endpoint)
+        assertEquals("www.cloudflare.com", accepted?.masqueSni)
+
+        // WireGuard over MASQUE carries it as well.
+        val gool = AetherScanner.matcher(AetherProtocol.WG_OVER_MASQUE, exitRuled = false)
+        assertNull(gool(switch))
+        assertEquals("imagedelivery.net", gool(logLine("[+] gool ready: masque 162.159.197.3:443 carries wireguard 162.159.192.1:2408"))?.masqueSni)
+    }
 }

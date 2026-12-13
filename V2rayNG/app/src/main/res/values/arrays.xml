@@ -274,6 +274,13 @@
         <item>consumer-masque.cloudflareclient.com</item>
         <item>consumer-masque-proxy.cloudflareclient.com</item>
     </string-array>
+    <string-array name="aether_nat64_options" translatable="false">
+        <item>off</item>
+        <item>NL</item>
+        <item>GB</item>
+        <item>FI</item>
+        <item>US</item>
+    </string-array>
     <!-- The two names of the WARP API, as the core goes by them: the WARP keys page offers them for its API address,
          server name and host, which stay blank, the core's own, unless one is picked or written. -->
     <string-array name="aether_api_name_options" translatable="false">
@@ -294,6 +301,12 @@
     <string-array name="aether_transport_values" translatable="false">
         <item>h3</item>
         <item>h2</item>
+    </string-array>
+    <string-array name="aether_opener_values" translatable="false">
+        <item>auto</item>
+        <item>stun</item>
+        <item>quic-v2</item>
+        <item>off</item>
     </string-array>
     <string-array name="aether_scan_values" translatable="false">
         <item>turbo</item>
@@ -342,6 +355,11 @@
         <item>auto</item>
         <item>cdn</item>
         <item>direct</item>
+    </string-array>
+    <string-array name="aether_psiphon_tactics_values" translatable="false">
+        <item>auto</item>
+        <item>off</item>
+        <item>on</item>
     </string-array>
     <string-array name="aether_tor_values" translatable="false">
         <item>off</item>

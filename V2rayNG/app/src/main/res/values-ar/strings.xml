@@ -621,6 +621,7 @@
     <string name="aether_lab_protocol">البروتوكول</string>
     <string name="aether_lab_transport">الناقل</string>
     <string name="aether_lab_masque_sni">اسم خادم MASQUE (SNI)</string>
+    <string name="aether_hint_masque_sni">اسم واحد، أو قائمة مفصولة بفواصل، أو auto لأسماء Cloudflare الخاصة؛ يضع الفحص الاسم الذي استجاب أولًا</string>
     <string name="aether_lab_scan_mode">وضع الفحص</string>
     <string name="aether_lab_obfuscation">التمويه</string>
     <string name="aether_lab_ip_version">إصدار IP</string>
@@ -646,6 +647,7 @@
     <string name="aether_lab_wiw_inner">القفزة الداخلية</string>
     <string name="aether_hint_endpoint">اتركه فارغًا للفحص</string>
     <string name="aether_hint_gool_peer">اتركه فارغًا لاستخدام نقطة النهاية التي يعيّنها WARP</string>
+    <string name="aether_hint_nat64">كيف يصل WireGuard إلى نقطة نهايته. الافتراضي: عبر NAT64 عام في NL أو GB أو FI أو US يسمح به موقع الخروج، ويصبح بلده بلد الخروج. off يتصل مباشرة؛ أو اكتب دولًا (NL,GB) أو بادئات IPv6 /96</string>
     <string name="aether_action_scan">ابحث عن خادم</string>
     <string name="aether_action_scanning">جارٍ الفحص…</string>
     <string name="aether_scan_success">تم العثور على خادم</string>
@@ -664,11 +666,16 @@
     <string name="aether_listen_port_shared">يطلب أمر Aether من النواة الاستماع على %1$d بمستمعَين من مستمعيها (المستمع الذي لا يذكره الأمر يستمع مع ذلك: الذي يتصل به التطبيق على منفذ الاستماع لـ Aether، والبقية على المنفذ الافتراضي للنواة: 1819 أو 1820 أو 1821)؛ أعطِ كل مستمع منفذًا خاصًا به</string>
     <string name="aether_lab_psiphon">سايفون</string>
     <string name="aether_lab_psiphon_mode">طريقة اتصال سايفون</string>
+    <string name="aether_lab_psiphon_tactics">تكتيكات سايفون</string>
+    <string name="aether_hint_psiphon_tactics">إعدادات يجلبها Psiphon لشبكتك قبل الاتصال. الوضع التلقائي يُبقيها متوقفة، لأن Psiphon يعمل هنا دائمًا خلف وكيل</string>
     <string name="aether_lab_psiphon_cdn_ips">عناوين IP لشبكة CDN</string>
     <string name="aether_lab_psiphon_cdn_sni">أسماء خوادم CDN (SNI)</string>
     <string name="aether_hint_psiphon_list">افصل بفواصل؛ اتركه فارغًا لاستخدام القائمة المضمنة</string>
     <string name="aether_lab_psiphon_region">بلد الخروج</string>
     <string name="aether_psiphon_region_any">أي بلد</string>
+    <string name="aether_lab_handshake_via">المصافحة عبر سايفون</string>
+    <string name="aether_handshake_via_off">إيقاف</string>
+    <string name="aether_hint_handshake_via">يُجري Psiphon في هذا البلد مصافحة HTTP/3، ثم ينتقل الاتصال إلى خطك بسرعته الكاملة ويبقى مخرج WARP في ذلك البلد. يجب أن يصل Psiphon هناك إلى عقدة Cloudflare نفسها التي يصل إليها خطك (من إيران يصل DE). يستغرق الاتصال وقتًا أطول</string>
     <string name="aether_lab_psiphon_bundled_list">البدء من قائمة الخوادم المرفقة مع التطبيق</string>
     <string name="aether_hint_psiphon_bundled_list">مفعّل: يجرّب Psiphon خوادم psiphon_servers.dat فورًا ولا يجلب قائمة جديدة إلا عند فشلها. معطّل: يجلب قائمة جديدة قبل أول اتصال، لذا يجب أن تكون القائمة متاحة، كما هي من خلف WARP</string>
     <string name="aether_action_clear_psiphon">مسح بيانات Psiphon</string>
@@ -693,13 +700,14 @@
     <string name="aether_lab_ech_domain">نطاق ECH</string>
     <string name="aether_invalid_ech_dns">يجب أن يكون DNS لـ ECH بالشكل udp://IP أو tcp://IP أو عنوان https:// لخادم DNS-over-HTTPS</string>
     <string name="aether_invalid_ech_domain">يجب أن يكون نطاق ECH اسم نطاق، مثل cloudflare-ech.com</string>
-    <string name="aether_invalid_masque_sni">يجب أن يكون اسم خادم MASQUE (SNI) اسم نطاق، مثل chatgpt.com</string>
+    <string name="aether_invalid_masque_sni">يجب أن يكون اسم خادم MASQUE (SNI) اسم نطاق، مثل chatgpt.com، أو قائمة منها مفصولة بفواصل، أو auto</string>
     <string name="aether_lab_dns">DNS داخل النفق</string>
     <string name="aether_hint_dns">مفصولة بفواصل؛ اتركه فارغًا لاستخدام 1.1.1.1 و1.0.0.1</string>
     <string name="aether_invalid_dns">اكتب عناوين محلّلات مثل 1.1.1.1 أو 10.0.0.1:5353 مفصولة بفواصل</string>
     <string name="aether_lab_exit_loc">موقع الخروج</string>
     <string name="aether_hint_exit_loc">DE,SE يسمح بهذه فقط؛ !IR,RU يرفضها؛ الفراغ يقبل أي موقع</string>
     <string name="aether_invalid_exit_loc">اكتب رموز دول من حرفين مفصولة بفواصل، مع ! في البداية لرفضها</string>
+    <string name="aether_invalid_nat64">يقبل NAT64 القيمة off، أو الدول NL وGB وFI وUS، أو بادئات IPv6 /96، مفصولة بفواصل</string>
     <string name="aether_lab_tor_relays">مصادر الجسور</string>
     <string name="aether_lab_other_settings">إعدادات أخرى</string>
     <string name="aether_lab_command">أمر Aether</string>
@@ -745,6 +753,8 @@
     <string name="aether_keys_lab_enroll_address">عنوان API</string>
     <string name="aether_keys_hint_ech">يخفي اسم الخادم في طلبات WARP API؛ بدون مفتاح ECH صالح للاستخدام لا يُطلب أي مفتاح WARP</string>
     <string name="aether_lab_fingerprint">البصمة</string>
+    <string name="aether_lab_opener">مُمهِّد الاتصال</string>
+    <string name="aether_hint_opener">يُرسَل قبل كل مصافحة HTTP/3، كي تمرّره الشبكة التي تقطع تدفقات UDP غير المعروفة كأنه مكالمة</string>
     <string name="aether_keys_invalid_enroll_address">يجب أن يكون عنوان API عنوان IP أو اسم نطاق، مع منفذ أو بدونه، مثل 188.114.97.6:443 أو [2606:4700::1]:8443</string>
     <string name="aether_keys_lab_api_sni">اسم خادم API (SNI)</string>
     <string name="aether_keys_lab_api_host">مضيف API</string>
@@ -803,6 +813,17 @@
         <item>تلقائي</item>
         <item>عبر CDN فقط</item>
         <item>مباشر فقط</item>
+    </string-array>
+    <string-array name="aether_opener_entries">
+        <item>تلقائي</item>
+        <item>STUN</item>
+        <item>QUIC v2</item>
+        <item>إيقاف</item>
+    </string-array>
+    <string-array name="aether_psiphon_tactics_entries">
+        <item>تلقائي</item>
+        <item>إيقاف</item>
+        <item>تشغيل</item>
     </string-array>
     <string-array name="aether_tor_entries">
         <item>إيقاف</item>

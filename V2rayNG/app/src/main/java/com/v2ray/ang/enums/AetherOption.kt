@@ -43,6 +43,22 @@ enum class AetherTransport(val type: String) {
     }
 }
 
+/**
+ * What the core sends ahead of every HTTP/3 handshake, its --opener: some networks cut a UDP flow they do not recognise
+ * after a dozen packets and let one through that starts like a call. [AUTO], the core's own, sends a STUN request and a
+ * QUIC v2 packet first, and has a scan try some gateways without the STUN request as well.
+ */
+enum class AetherOpener(val type: String) {
+    AUTO("auto"),
+    STUN("stun"),
+    QUIC_V2("quic-v2"),
+    OFF("off");
+
+    companion object {
+        fun fromString(type: String?) = entries.find { it.type == type } ?: AUTO
+    }
+}
+
 enum class AetherScanMode(val type: String) {
     TURBO("turbo"),
     BALANCED("balanced"),
@@ -141,6 +157,20 @@ enum class AetherPsiphonMode(val type: String) {
     AUTO("auto"),
     CDN("cdn"),
     DIRECT("direct");
+
+    companion object {
+        fun fromString(type: String?) = entries.find { it.type == type } ?: AUTO
+    }
+}
+
+/**
+ * Whether Psiphon fetches its tactics, the core's --psiphon-tactics (patterniha/Aether), which takes [core] for it.
+ * [AUTO] leaves them to the core, which turns them off behind a proxy, as the app always runs Psiphon.
+ */
+enum class AetherPsiphonTactics(val type: String, val core: String?) {
+    AUTO("auto", null),
+    OFF("off", "0"),
+    ON("on", "1");
 
     companion object {
         fun fromString(type: String?) = entries.find { it.type == type } ?: AUTO

@@ -613,6 +613,7 @@
     <string name="aether_lab_protocol">پروتکل</string>
     <string name="aether_lab_transport">حامل</string>
     <string name="aether_lab_masque_sni">نوم سرور MASQUE (SNI)</string>
+    <string name="aether_hint_masque_sni">یه نوم، لیستی که وا کاما سوا بۊ، یا auto سی نومیای خود Cloudflare؛ اسکن نومی که جواب داده نه اول ایذاره</string>
     <string name="aether_lab_scan_mode">حالت اسکن</string>
     <string name="aether_lab_obfuscation">مبهم‌سازی</string>
     <string name="aether_lab_ip_version">نسخه IP</string>
@@ -638,6 +639,7 @@
     <string name="aether_lab_wiw_inner">مسیر درونی</string>
     <string name="aether_hint_endpoint">خالی بیلید تا اسکن بوهه</string>
     <string name="aether_hint_gool_peer">خالی بیلین تا نشۊوی که WARP ایده استفاده بۊ</string>
+    <string name="aether_hint_nat64">WireGuard چطو وا نشۊوش ایرسه. پیش‌فرض: زه ری یه NAT64 عمومی من NL، GB، FI یا US که ولات خروجی تونل اجازه بیه، و ولات او ولات خروجی ابۊ. off مستقیم وصل ابۊ؛ یا ولاتیا (NL,GB) یا پیشوندیای IPv6 /96 نه بنویسین</string>
     <string name="aether_action_scan">اسکن سی پیدا کردن سرور</string>
     <string name="aether_action_scanning">د حال اسکن…</string>
     <string name="aether_scan_success">سرور پیدا بی</string>
@@ -656,11 +658,16 @@
     <string name="aether_listen_port_shared">فرمان Aether وو هسته ایگه وا دو تا شنونده رو %1$d گوش بیه (شنونده‌ای که فرمان نومش نیاره باز گوش ایده: اونی که برنامه وو وو وصل ابۊ رو پورت شنود Aether، وو بقیه رو پورت پؽش فرز هسته: 1819، 1820 یا 1821)؛ وو هر شنونده یه پورت جدا بیین</string>
     <string name="aether_lab_psiphon">سایفون</string>
     <string name="aether_lab_psiphon_mode">نحوه اتصال سایفون</string>
+    <string name="aether_lab_psiphon_tactics">تاکتیکیای سایفون</string>
+    <string name="aether_hint_psiphon_tactics">تنظیماتی که سایفون پیش زه اتصال سی شبکه شما ایگره. حالت خودکار اونونه خاموش ایذاره، سی یه که سایفون ایچو همیشه پشت پروکسی کار اکنه</string>
     <string name="aether_lab_psiphon_cdn_ips">آی‌پی‌های CDN</string>
     <string name="aether_lab_psiphon_cdn_sni">نوم سرورهای CDN (SNI)</string>
     <string name="aether_hint_psiphon_list">وا کاما جدا کنین؛ خالی بیلین تا فهرست داخلی استفاده بۊ</string>
     <string name="aether_lab_psiphon_region">کشور خروجی</string>
     <string name="aether_psiphon_region_any">هر کشوری</string>
+    <string name="aether_lab_handshake_via">دست‌دادن زه ری سایفون</string>
+    <string name="aether_handshake_via_off">خاموش</string>
+    <string name="aether_hint_handshake_via">سایفون من ای ولات دست‌دادن HTTP/3 نه انجوم ایده؛ بعد اتصال وا سرعت کامل وا خط شما ایره و خروجی WARP من همو ولات ایمونه. سایفون اونجا باید وا همو گره Cloudflare برسه که خط شما ایرسه (زه ایران، DE ایرسه). وصل بیین بیشتر طول اکشه</string>
     <string name="aether_lab_psiphon_bundled_list">شروع زه لیست سرورهای همرا برنامه</string>
     <string name="aether_hint_psiphon_bundled_list">روشن: سایفون همو اول سرورهای psiphon_servers.dat نه امتحان ایکنه و لیست تازه نه فقط وختی ایگره که اونا کار نکنن. خاموش: پیش زه اولین اتصال لیست تازه نه ایگره، پس لیست بایست در دسترس بوه، مثلاً زه پشت WARP</string>
     <string name="aether_action_clear_psiphon">پاک کردن داده‌های سایفون</string>
@@ -685,13 +692,14 @@
     <string name="aether_lab_ech_domain">دامنه ECH</string>
     <string name="aether_invalid_ech_dns">DNS سی ECH باید udp://IP، tcp://IP یا نشونی https:// یه سرور DNS-over-HTTPS بۊ</string>
     <string name="aether_invalid_ech_domain">دامنه ECH باید یه نوم دامنه بۊ، چی cloudflare-ech.com</string>
-    <string name="aether_invalid_masque_sni">نوم سرور MASQUE (SNI) باید یه نوم دامنه بۊ، چی chatgpt.com</string>
+    <string name="aether_invalid_masque_sni">نوم سرور MASQUE (SNI) باید یه نوم دامنه بۊ، چی chatgpt.com، یا لیستی زه اونا که وا کاما سوا بۊ، یا auto</string>
     <string name="aether_lab_dns">DNS من تونل</string>
     <string name="aether_hint_dns">وا کاما سوا کنین؛ خالی بیلین تا 1.1.1.1 و 1.0.0.1 استفاده بۊ</string>
     <string name="aether_invalid_dns">نشونی‌یای DNS مثل 1.1.1.1 یا 10.0.0.1:5353 نه وا کاما سوا بنویسین</string>
     <string name="aether_lab_exit_loc">ولات خروجی تونل</string>
     <string name="aether_hint_exit_loc">DE,SE فقط هموناره مجاز اکنه؛ !IR,RU اونونه رد اکنه؛ خالی یعنی هر ولاتی</string>
     <string name="aether_invalid_exit_loc">کدیای دوحرفی ولات نه وا کاما سوا بنویسین، وا ! من اول سی رد کردن</string>
+    <string name="aether_invalid_nat64">NAT64 فقط off، ولاتیای NL، GB، FI وو US، یا پیشوندیای IPv6 /96 نه که وا کاما سوا بوهن قبول اکنه</string>
     <string name="aether_lab_tor_relays">منبع پل‌یا</string>
     <string name="aether_lab_other_settings">تنظیمات دیه</string>
     <string name="aether_lab_command">فرمان Aether</string>
@@ -737,6 +745,8 @@
     <string name="aether_keys_lab_enroll_address">نشونی API</string>
     <string name="aether_keys_hint_ech">نوم سرور من درخواستا WARP API قایم اکنه؛ بی کلید ECH قابل استفاده، هیچ کلید WARP درخواست نیبۊ</string>
     <string name="aether_lab_fingerprint">جا کلک</string>
+    <string name="aether_lab_opener">واکننده اتصال</string>
+    <string name="aether_hint_opener">پیش زه هر دست‌دادن HTTP/3 فرستاده ابۊ، تا شبکه‌ای که جریانیای UDP ناشناس نه قطع اکنه، اونه چی یه تماس رد بکنه</string>
     <string name="aether_keys_invalid_enroll_address">نشونی API باید یه نشونی IP یا نوم دامنه بۊ، با پورت یا بی پورت، چی 188.114.97.6:443 یا [2606:4700::1]:8443</string>
     <string name="aether_keys_lab_api_sni">نوم سرور API (SNI)</string>
     <string name="aether_keys_lab_api_host">میزبون API</string>
@@ -795,6 +805,17 @@
         <item>خودکار</item>
         <item>فقط زه راه CDN</item>
         <item>فقط مستقیم</item>
+    </string-array>
+    <string-array name="aether_opener_entries">
+        <item>خودکار</item>
+        <item>STUN</item>
+        <item>QUIC v2</item>
+        <item>خاموش</item>
+    </string-array>
+    <string-array name="aether_psiphon_tactics_entries">
+        <item>خودکار</item>
+        <item>خاموش</item>
+        <item>روشن</item>
     </string-array>
     <string-array name="aether_tor_entries">
         <item>خاموش</item>

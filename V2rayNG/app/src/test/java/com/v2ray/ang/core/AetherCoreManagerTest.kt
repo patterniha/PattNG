@@ -526,6 +526,7 @@ class AetherCoreManagerTest {
         // The app's own word for it is no word of the core's, which runs MASQUE on it.
         assertEquals(AetherProtocol.MASQUE, AetherCoreManager.protocolOf(listOf(bin, "--protocol", "wg-over-masque")))
         assertEquals(AetherProtocol.WIREGUARD, AetherCoreManager.protocolOf(listOf(bin, "--protocol", "WireGuard")))
+        assertEquals(AetherProtocol.WIREGUARD, AetherCoreManager.protocolOf(listOf(bin, "--protocol", "warp")))
         assertEquals(AetherProtocol.MASQUE, AetherCoreManager.protocolOf(listOf(bin, "--wg", "--protocol", "something-else")))
         // The last word wins, as it does for the core.
         assertEquals(AetherProtocol.WG_OVER_MASQUE, AetherCoreManager.protocolOf(listOf(bin, "--wg", "--protocol", "gool")))
@@ -1968,5 +1969,112 @@ class AetherCoreManagerTest {
         } finally {
             executor.shutdownNow()
         }
+    }
+
+    @Test
+    fun aWireGuardPeerNamedWithoutAProtocolSelectsWireGuardAfterTheHopsOfTheTwoHopProtocols() {
+        val bin = "/data/app/lib/libaether.so"
+        assertEquals(AetherProtocol.WIREGUARD, AetherCoreManager.protocolOf(listOf(bin, "--wg-peer", "162.159.192.1:2408")))
+        // Any value sets the core's variable, a blank one included.
+        assertEquals(AetherProtocol.WIREGUARD, AetherCoreManager.protocolOf(listOf(bin, "--wg-peer", "")))
+        assertEquals(AetherProtocol.GOOL, AetherCoreManager.protocolOf(listOf(bin, "--wg-peer", "162.159.192.1:2408", "--wiw-outer", "162.159.192.1:2408")))
+        assertEquals(AetherProtocol.MIM, AetherCoreManager.protocolOf(listOf(bin, "--mim-outer", "162.159.192.1:443", "--wg-peer", "162.159.192.1:2408")))
+        assertEquals(AetherProtocol.MASQUE, AetherCoreManager.protocolOf(listOf(bin, "--masque", "--wg-peer", "162.159.192.1:2408")))
+    }
+
+    @Test
+    fun theOpenerIsNamedOnlyWhereAnHttp3HandshakeTakesItAndItIsNotAutomatic() {
+        assertNull(valueAfter(AetherCoreManager.buildArguments(profile(), 10819), "--opener"))
+        assertNull(valueAfter(AetherCoreManager.buildArguments(profile().copy(aetherOpener = "auto"), 10819), "--opener"))
+        for (protocol in listOf(AetherProtocol.MASQUE, AetherProtocol.MIM, AetherProtocol.WG_OVER_MASQUE)) {
+            for (opener in listOf("stun", "quic-v2", "off")) {
+                val arguments = AetherCoreManager.buildArguments(profile(protocol).copy(aetherOpener = opener), 10819)
+                assertEquals(opener, valueAfter(arguments, "--opener"), "${protocol.type} $opener")
+            }
+        }
+        // MASQUE over HTTP/2, which Tor or Psiphon around the tunnel make it, takes none, and WireGuard none at all.
+        val none = listOf(
+            profile(transport = AetherTransport.HTTP2),
+            profile().copy(aetherTor = "reverse"),
+            profile().copy(aetherPsiphon = "reverse"),
+            profile(AetherProtocol.WIREGUARD),
+            profile(AetherProtocol.GOOL),
+        )
+        for (config in none) {
+            val arguments = AetherCoreManager.buildArguments(config.copy(aetherOpener = "stun"), 10819)
+            assertFalse("--opener" in arguments, arguments.toString())
+        }
+    }
+
+    @Test
+    fun nat64ReachesTheCoreForWireGuardOverMasqueAlone() {
+        val gool = profile(AetherProtocol.WG_OVER_MASQUE, inner = "162.159.192.1:2408")
+        assertNull(valueAfter(AetherCoreManager.buildArguments(gool, 10819), "--nat64"))
+        assertEquals("NL,GB", valueAfter(AetherCoreManager.buildArguments(gool.copy(aetherNat64 = "NL,GB"), 10819), "--nat64"))
+        assertEquals("off", valueAfter(AetherCoreManager.buildArguments(gool.copy(aetherNat64 = "off"), 10819), "--nat64"))
+        // A scan finds a gateway that reaches the WireGuard endpoint the same way.
+        assertEquals("off", valueAfter(AetherCoreManager.buildArguments(gool.copy(aetherNat64 = "off"), 0, scan = true), "--nat64"))
+        assertNull(valueAfter(AetherCoreManager.buildArguments(profile().copy(aetherNat64 = "NL"), 10819), "--nat64"))
+        assertNull(valueAfter(AetherCoreManager.buildArguments(profile(AetherProtocol.GOOL).copy(aetherNat64 = "NL"), 10819), "--nat64"))
+    }
+
+    @Test
+    fun theHandshakeIsMadeThroughPsiphonInARegionWithPsiphonsSettingsButItsExitCountry() {
+        val via = profile().copy(
+            aetherHandshakeVia = "DE",
+            aetherPsiphonMode = "cdn",
+            aetherPsiphonCdnIps = "1.1.1.1",
+            aetherPsiphonRegion = "NL",
+            aetherPsiphonTactics = "on",
+        )
+        val arguments = AetherCoreManager.buildArguments(via, 10819)
+        assertEquals("DE", valueAfter(arguments, "--handshake-via"))
+        // Psiphon itself stays off: the tunnel keeps the listen port, and no Psiphon listener is bound.
+        assertEquals("127.0.0.1:10819", valueAfter(arguments, "--bind"))
+        assertFalse("--psiphon" in arguments)
+        assertNull(valueAfter(arguments, "--psiphon-bind"))
+        assertEquals("cdn", valueAfter(arguments, "--psiphon-mode"))
+        assertEquals("1.1.1.1", valueAfter(arguments, "--psiphon-cdn-ips"))
+        assertEquals("1", valueAfter(arguments, "--psiphon-tactics"))
+        assertEquals(AetherCoreManager.SHIPPED_LIST, valueAfter(arguments, AetherCoreManager.PSIPHON_SERVER_ENTRIES))
+        assertNull(valueAfter(arguments, "--psiphon-region"))
+        // A scan starts it as well.
+        assertEquals("DE", valueAfter(AetherCoreManager.buildArguments(via, 0, scan = true), "--handshake-via"))
+        // Beside Psiphon of its own, Psiphon's exit country stays.
+        val both = AetherCoreManager.buildArguments(via.copy(aetherPsiphon = "chain"), 10819)
+        assertEquals("DE", valueAfter(both, "--handshake-via"))
+        assertEquals("NL", valueAfter(both, "--psiphon-region"))
+
+        // Where the core takes none, neither the region nor, without Psiphon, Psiphon's settings reach it.
+        val none = listOf(
+            via.copy(aetherTransport = AetherTransport.HTTP2.type),
+            via.copy(aetherProtocol = AetherProtocol.WIREGUARD.type),
+            via.copy(aetherProtocol = AetherProtocol.GOOL.type),
+            via.copy(aetherIpVersion = AetherIpVersion.V6.type),
+            via.copy(aetherPsiphon = "reverse"),
+            via.copy(aetherTor = "only"),
+        )
+        for (config in none) {
+            val idle = AetherCoreManager.buildArguments(config, 10819)
+            assertFalse("--handshake-via" in idle, idle.toString())
+        }
+        assertFalse("--psiphon-mode" in AetherCoreManager.buildArguments(via.copy(aetherTransport = AetherTransport.HTTP2.type), 10819))
+        // Two letters alone: no proxy, which the core refuses beside the upstream the app gives it.
+        assertFalse("--handshake-via" in AetherCoreManager.buildArguments(via.copy(aetherHandshakeVia = "socks5://127.0.0.1:1080"), 10819))
+    }
+
+    @Test
+    fun psiphonTacticsAreForcedOnlyWhenTheProfileSaysSo() {
+        assertNull(valueAfter(AetherCoreManager.buildArguments(profile().copy(aetherPsiphon = "chain"), 10819), "--psiphon-tactics"))
+        assertEquals(
+            "0",
+            valueAfter(AetherCoreManager.buildArguments(profile().copy(aetherPsiphon = "chain", aetherPsiphonTactics = "off"), 10819), "--psiphon-tactics"),
+        )
+        assertEquals(
+            "1",
+            valueAfter(AetherCoreManager.buildArguments(profile().copy(aetherPsiphon = "only", aetherPsiphonTactics = "on"), 10819), "--psiphon-tactics"),
+        )
+        // Without Psiphon there is nothing to tell.
+        assertFalse("--psiphon-tactics" in AetherCoreManager.buildArguments(profile().copy(aetherPsiphonTactics = "on"), 10819))
     }
 }

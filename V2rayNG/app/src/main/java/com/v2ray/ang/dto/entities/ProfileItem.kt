@@ -120,9 +120,24 @@ data class ProfileItem(
      * signature algorithms and extensions; null means Chrome's. Only a MASQUE tunnel takes it.
      */
     var aetherFingerprint: String? = null,
+
+    /** What the core sends ahead of every HTTP/3 handshake, an AetherOpener type; null means the core's auto. */
+    var aetherOpener: String? = null,
+
+    /**
+     * The Psiphon region the HTTP/3 handshake of the tunnel is made from, the core's --handshake-via: the connection then
+     * moves over to this line, and the tunnel leaves WARP there. Null means the handshake is made on this line.
+     */
+    var aetherHandshakeVia: String? = null,
     var aetherIpVersion: String? = null,
     var aetherWiwOuter: String? = null,
     var aetherWiwInner: String? = null,
+
+    /**
+     * How WireGuard over MASQUE reaches its WireGuard hop, the core's --nat64: off, countries or /96 prefixes; null means
+     * auto, through a public NAT64 the exit rule allows, whose country the tunnel then leaves from.
+     */
+    var aetherNat64: String? = null,
     var aetherFragment: Boolean? = null,
     var aetherFragmentSize: String? = null,
     var aetherFragmentDelay: String? = null,
@@ -160,6 +175,9 @@ data class ProfileItem(
     /** Where Psiphon stands in the tunnel, an AetherPsiphon type; null means it is not used. */
     var aetherPsiphon: String? = null,
     var aetherPsiphonMode: String? = null,
+
+    /** Whether Psiphon fetches its tactics, an AetherPsiphonTactics type; null means as the core decides. */
+    var aetherPsiphonTactics: String? = null,
     var aetherPsiphonCdnIps: String? = null,
     var aetherPsiphonCdnSni: String? = null,
     /** Which of the CDN edge lists built into Psiphon the fronting scan tries, AetherPsiphonCdnSet types comma separated; null means all. */

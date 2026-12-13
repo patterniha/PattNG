@@ -611,6 +611,7 @@
     <string name="aether_lab_protocol">协议</string>
     <string name="aether_lab_transport">传输</string>
     <string name="aether_lab_masque_sni">MASQUE 服务器名 (SNI)</string>
+    <string name="aether_hint_masque_sni">一个名称、以逗号分隔的列表，或 auto（使用 Cloudflare 自己的名称）；扫描会把有响应的名称放到最前</string>
     <string name="aether_lab_scan_mode">扫描模式</string>
     <string name="aether_lab_obfuscation">混淆</string>
     <string name="aether_lab_ip_version">IP 版本</string>
@@ -636,6 +637,7 @@
     <string name="aether_lab_wiw_inner">内层节点</string>
     <string name="aether_hint_endpoint">留空则自动扫描</string>
     <string name="aether_hint_gool_peer">留空则使用 WARP 分配的端点</string>
+    <string name="aether_hint_nat64">WireGuard 如何到达其端点。默认：经由出口地区允许的 NL、GB、FI 或 US 的公共 NAT64，其所在国家即为出口。off 表示直连；也可填写国家（NL,GB）或 IPv6 /96 前缀</string>
     <string name="aether_action_scan">扫描服务器</string>
     <string name="aether_action_scanning">扫描中…</string>
     <string name="aether_scan_success">已找到服务器</string>
@@ -654,11 +656,16 @@
     <string name="aether_listen_port_shared">Aether 命令让内核用两个监听器监听 %1$d（命令未写出的监听器仍会监听：应用连接的那个在 Aether 监听端口上，其他的在内核的默认端口上：1819、1820 或 1821）；请为每个监听器指定各自的端口</string>
     <string name="aether_lab_psiphon">Psiphon</string>
     <string name="aether_lab_psiphon_mode">Psiphon 连接方式</string>
+    <string name="aether_lab_psiphon_tactics">Psiphon 策略</string>
+    <string name="aether_hint_psiphon_tactics">Psiphon 在连接前为你的网络获取的设置。自动模式下保持关闭，因为这里的 Psiphon 总在代理之后运行</string>
     <string name="aether_lab_psiphon_cdn_ips">CDN 前置 IP</string>
     <string name="aether_lab_psiphon_cdn_sni">CDN 前置服务器名 (SNI)</string>
     <string name="aether_hint_psiphon_list">以逗号分隔；留空使用内置列表</string>
     <string name="aether_lab_psiphon_region">出口国家/地区</string>
     <string name="aether_psiphon_region_any">任意国家/地区</string>
+    <string name="aether_lab_handshake_via">经 Psiphon 握手</string>
+    <string name="aether_handshake_via_off">关闭</string>
+    <string name="aether_hint_handshake_via">由该国家的 Psiphon 完成 HTTP/3 握手，随后连接以全速转到你的线路，WARP 出口仍在该国家。那里的 Psiphon 必须能到达你的线路所到达的同一 Cloudflare 节点（从伊朗出发，DE 可以）。连接耗时更长</string>
     <string name="aether_lab_psiphon_bundled_list">从内置服务器列表开始</string>
     <string name="aether_hint_psiphon_bundled_list">开启：Psiphon 立即尝试 psiphon_servers.dat 中的服务器，仅在它们失败时才获取新列表。关闭：在首次连接前先获取新列表，因此列表必须可访问，例如通过 WARP</string>
     <string name="aether_action_clear_psiphon">清除 Psiphon 数据</string>
@@ -683,13 +690,14 @@
     <string name="aether_lab_ech_domain">ECH 域名</string>
     <string name="aether_invalid_ech_dns">ECH DNS 必须是 udp://IP、tcp://IP 或 DNS-over-HTTPS 服务器的 https:// 地址</string>
     <string name="aether_invalid_ech_domain">ECH 域名必须是域名，例如 cloudflare-ech.com</string>
-    <string name="aether_invalid_masque_sni">MASQUE 服务器名 (SNI) 必须是域名，例如 chatgpt.com</string>
+    <string name="aether_invalid_masque_sni">MASQUE 服务器名 (SNI) 必须是域名（例如 chatgpt.com）、以逗号分隔的域名列表，或 auto</string>
     <string name="aether_lab_dns">隧道内 DNS</string>
     <string name="aether_hint_dns">以逗号分隔；留空则使用 1.1.1.1 和 1.0.0.1</string>
     <string name="aether_invalid_dns">请填写解析器地址，例如 1.1.1.1 或 10.0.0.1:5353，以逗号分隔</string>
     <string name="aether_lab_exit_loc">出口地区</string>
     <string name="aether_hint_exit_loc">DE,SE 表示只允许这些；!IR,RU 表示拒绝这些；留空则接受任意</string>
     <string name="aether_invalid_exit_loc">请填写以逗号分隔的两位国家代码，前加 ! 表示拒绝</string>
+    <string name="aether_invalid_nat64">NAT64 只接受 off、国家 NL、GB、FI 和 US，或以逗号分隔的 IPv6 /96 前缀</string>
     <string name="aether_lab_tor_relays">网桥来源</string>
     <string name="aether_lab_other_settings">其他设置</string>
     <string name="aether_lab_command">Aether 命令</string>
@@ -735,6 +743,8 @@
     <string name="aether_keys_lab_enroll_address">API 地址</string>
     <string name="aether_keys_hint_ech">隐藏 WARP API 请求中的服务器名称；没有可用的 ECH 密钥时不会请求 WARP 密钥</string>
     <string name="aether_lab_fingerprint">Fingerprint</string>
+    <string name="aether_lab_opener">开场包</string>
+    <string name="aether_hint_opener">在每次 HTTP/3 握手之前发送，使会切断陌生 UDP 流的网络把它当作通话放行</string>
     <string name="aether_keys_invalid_enroll_address">API 地址必须是 IP 地址或域名，可带端口，例如 188.114.97.6:443 或 [2606:4700::1]:8443</string>
     <string name="aether_keys_lab_api_sni">API 服务器名 (SNI)</string>
     <string name="aether_keys_lab_api_host">API 主机</string>
@@ -793,6 +803,17 @@
         <item>自动</item>
         <item>仅 CDN 前置</item>
         <item>仅直连</item>
+    </string-array>
+    <string-array name="aether_opener_entries">
+        <item>自动</item>
+        <item>STUN</item>
+        <item>QUIC v2</item>
+        <item>关闭</item>
+    </string-array>
+    <string-array name="aether_psiphon_tactics_entries">
+        <item>自动</item>
+        <item>关闭</item>
+        <item>开启</item>
     </string-array>
     <string-array name="aether_tor_entries">
         <item>关闭</item>

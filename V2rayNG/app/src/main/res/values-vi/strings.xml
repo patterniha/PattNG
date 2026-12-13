@@ -611,6 +611,7 @@
     <string name="aether_lab_protocol">Giao thức</string>
     <string name="aether_lab_transport">Truyền tải</string>
     <string name="aether_lab_masque_sni">Tên máy chủ MASQUE (SNI)</string>
+    <string name="aether_hint_masque_sni">Một tên, danh sách phân cách bằng dấu phẩy, hoặc auto cho các tên riêng của Cloudflare; lần quét đặt tên đã phản hồi lên đầu</string>
     <string name="aether_lab_scan_mode">Chế độ quét</string>
     <string name="aether_lab_obfuscation">Làm rối</string>
     <string name="aether_lab_ip_version">Phiên bản IP</string>
@@ -636,6 +637,7 @@
     <string name="aether_lab_wiw_inner">Chặng trong</string>
     <string name="aether_hint_endpoint">Để trống để quét</string>
     <string name="aether_hint_gool_peer">Để trống để dùng endpoint do WARP cấp</string>
+    <string name="aether_hint_nat64">Cách WireGuard đến endpoint của nó. Mặc định: qua một NAT64 công cộng ở NL, GB, FI hoặc US mà vị trí đầu ra cho phép, quốc gia của nó trở thành đầu ra. off kết nối trực tiếp; hoặc nhập quốc gia (NL,GB) hay tiền tố IPv6 /96</string>
     <string name="aether_action_scan">Tìm máy chủ</string>
     <string name="aether_action_scanning">Đang quét…</string>
     <string name="aether_scan_success">Đã tìm thấy máy chủ</string>
@@ -654,11 +656,16 @@
     <string name="aether_listen_port_shared">Lệnh Aether bảo lõi lắng nghe trên %1$d bằng hai trình lắng nghe của nó (trình lắng nghe mà lệnh bỏ qua vẫn lắng nghe: trình mà ứng dụng kết nối tới nằm trên cổng lắng nghe của Aether, các trình khác nằm trên cổng mặc định của lõi: 1819, 1820 hoặc 1821); hãy cho mỗi trình lắng nghe một cổng riêng</string>
     <string name="aether_lab_psiphon">Psiphon</string>
     <string name="aether_lab_psiphon_mode">Kết nối Psiphon</string>
+    <string name="aether_lab_psiphon_tactics">Chiến thuật Psiphon</string>
+    <string name="aether_hint_psiphon_tactics">Các thiết lập Psiphon tải về cho mạng của bạn trước khi kết nối. Chế độ tự động để chúng tắt, vì ở đây Psiphon luôn chạy sau proxy</string>
     <string name="aether_lab_psiphon_cdn_ips">IP CDN fronting</string>
     <string name="aether_lab_psiphon_cdn_sni">Tên máy chủ CDN fronting (SNI)</string>
     <string name="aether_hint_psiphon_list">Cách nhau bằng dấu phẩy; để trống để dùng danh sách có sẵn</string>
     <string name="aether_lab_psiphon_region">Quốc gia đầu ra</string>
     <string name="aether_psiphon_region_any">Bất kỳ quốc gia nào</string>
+    <string name="aether_lab_handshake_via">Bắt tay qua Psiphon</string>
+    <string name="aether_handshake_via_off">Tắt</string>
+    <string name="aether_hint_handshake_via">Psiphon ở quốc gia này thực hiện bắt tay HTTP/3; sau đó kết nối chuyển sang đường truyền của bạn với tốc độ tối đa, còn đầu ra WARP vẫn ở quốc gia đó. Psiphon ở đó phải đến được cùng nút Cloudflare mà đường truyền của bạn đến (từ Iran, DE đến được). Kết nối mất nhiều thời gian hơn</string>
     <string name="aether_lab_psiphon_bundled_list">Bắt đầu từ danh sách máy chủ kèm theo ứng dụng</string>
     <string name="aether_hint_psiphon_bundled_list">Bật: Psiphon thử ngay các máy chủ trong psiphon_servers.dat và chỉ tải danh sách mới khi chúng thất bại. Tắt: tải danh sách mới trước lần kết nối đầu tiên, nên danh sách phải truy cập được, chẳng hạn qua WARP</string>
     <string name="aether_action_clear_psiphon">Xóa dữ liệu Psiphon</string>
@@ -683,13 +690,14 @@
     <string name="aether_lab_ech_domain">Tên miền ECH</string>
     <string name="aether_invalid_ech_dns">DNS cho ECH phải là udp://IP, tcp://IP hoặc địa chỉ https:// của máy chủ DNS-over-HTTPS</string>
     <string name="aether_invalid_ech_domain">Tên miền ECH phải là một tên miền, ví dụ cloudflare-ech.com</string>
-    <string name="aether_invalid_masque_sni">Tên máy chủ MASQUE (SNI) phải là một tên miền, ví dụ chatgpt.com</string>
+    <string name="aether_invalid_masque_sni">Tên máy chủ MASQUE (SNI) phải là một tên miền, ví dụ chatgpt.com, một danh sách tên miền phân cách bằng dấu phẩy, hoặc auto</string>
     <string name="aether_lab_dns">DNS trong đường hầm</string>
     <string name="aether_hint_dns">Phân cách bằng dấu phẩy; để trống để dùng 1.1.1.1 và 1.0.0.1</string>
     <string name="aether_invalid_dns">Hãy nhập địa chỉ máy phân giải như 1.1.1.1 hoặc 10.0.0.1:5353, phân cách bằng dấu phẩy</string>
     <string name="aether_lab_exit_loc">Vị trí đầu ra</string>
     <string name="aether_hint_exit_loc">DE,SE chỉ cho phép các nước đó; !IR,RU từ chối các nước đó; để trống chấp nhận mọi nơi</string>
     <string name="aether_invalid_exit_loc">Hãy nhập mã quốc gia hai chữ cái, phân cách bằng dấu phẩy, thêm ! ở đầu để từ chối</string>
+    <string name="aether_invalid_nat64">NAT64 chỉ nhận off, các quốc gia NL, GB, FI và US, hoặc tiền tố IPv6 /96, phân cách bằng dấu phẩy</string>
     <string name="aether_lab_tor_relays">Nguồn bridge</string>
     <string name="aether_lab_other_settings">Cài đặt khác</string>
     <string name="aether_lab_command">Lệnh Aether</string>
@@ -735,6 +743,8 @@
     <string name="aether_keys_lab_enroll_address">Địa chỉ API</string>
     <string name="aether_keys_hint_ech">Ẩn tên máy chủ trong các yêu cầu tới WARP API; không có khóa ECH dùng được thì không yêu cầu khóa WARP nào</string>
     <string name="aether_lab_fingerprint">Fingerprint</string>
+    <string name="aether_lab_opener">Gói mở đầu</string>
+    <string name="aether_hint_opener">Được gửi trước mỗi lần bắt tay HTTP/3, để mạng chặn các luồng UDP lạ cho nó đi qua như một cuộc gọi</string>
     <string name="aether_keys_invalid_enroll_address">Địa chỉ API phải là địa chỉ IP hoặc tên miền, có hoặc không có cổng, ví dụ 188.114.97.6:443 hoặc [2606:4700::1]:8443</string>
     <string name="aether_keys_lab_api_sni">Tên máy chủ API (SNI)</string>
     <string name="aether_keys_lab_api_host">Host API</string>
@@ -793,6 +803,17 @@
         <item>Tự động</item>
         <item>Chỉ qua CDN</item>
         <item>Chỉ trực tiếp</item>
+    </string-array>
+    <string-array name="aether_opener_entries">
+        <item>Tự động</item>
+        <item>STUN</item>
+        <item>QUIC v2</item>
+        <item>Tắt</item>
+    </string-array>
+    <string-array name="aether_psiphon_tactics_entries">
+        <item>Tự động</item>
+        <item>Tắt</item>
+        <item>Bật</item>
     </string-array>
     <string-array name="aether_tor_entries">
         <item>Tắt</item>

@@ -610,6 +610,7 @@
     <string name="aether_lab_protocol">Protocolo</string>
     <string name="aether_lab_transport">Transporte</string>
     <string name="aether_lab_masque_sni">SNI do MASQUE</string>
+    <string name="aether_hint_masque_sni">Um nome, uma lista separada por vírgulas ou auto para os nomes da própria Cloudflare; a varredura põe primeiro o nome que respondeu</string>
     <string name="aether_lab_scan_mode">Modo de busca</string>
     <string name="aether_lab_obfuscation">Ofuscação</string>
     <string name="aether_lab_ip_version">Versão do IP</string>
@@ -636,6 +637,7 @@
     <string name="aether_lab_wiw_inner">Salto interno</string>
     <string name="aether_hint_endpoint">Deixe em branco para buscar</string>
     <string name="aether_hint_gool_peer">Deixe em branco para usar o endpoint que o WARP atribui</string>
+    <string name="aether_hint_nat64">Como o WireGuard alcança seu endpoint. Padrão: por um NAT64 público em NL, GB, FI ou US que o local de saída permita, cujo país passa a ser a saída. off conecta diretamente; ou informe países (NL,GB) ou prefixos IPv6 /96</string>
     <string name="aether_action_scan">Buscar um endpoint</string>
     <string name="aether_action_scanning">Buscando…</string>
     <string name="aether_scan_success">Endpoint encontrado</string>
@@ -654,11 +656,16 @@
     <string name="aether_listen_port_shared">O comando do Aether manda o núcleo escutar em %1$d com dois de seus listeners (um listener que o comando omite continua escutando: aquele que o app usa na porta de escuta do Aether, e qualquer outro na porta padrão do núcleo, 1819, 1820 ou 1821); dê a cada listener uma porta própria</string>
     <string name="aether_lab_psiphon">Psiphon</string>
     <string name="aether_lab_psiphon_mode">Conexão do Psiphon</string>
+    <string name="aether_lab_psiphon_tactics">Táticas do Psiphon</string>
+    <string name="aether_hint_psiphon_tactics">Configurações que o Psiphon busca para a sua rede antes de conectar. O modo automático as deixa desativadas, pois aqui o Psiphon sempre roda atrás de um proxy</string>
     <string name="aether_lab_psiphon_cdn_ips">IPs de fronting via CDN</string>
     <string name="aether_lab_psiphon_cdn_sni">Nomes de servidor de fronting via CDN</string>
     <string name="aether_hint_psiphon_list">Separados por vírgula; deixe em branco para usar a lista embutida</string>
     <string name="aether_lab_psiphon_region">País de saída</string>
     <string name="aether_psiphon_region_any">Qualquer país</string>
+    <string name="aether_lab_handshake_via">Handshake pelo Psiphon</string>
+    <string name="aether_handshake_via_off">Desativado</string>
+    <string name="aether_hint_handshake_via">O Psiphon neste país faz o handshake HTTP/3; depois a conexão passa para a sua linha em velocidade total, e a saída do WARP fica naquele país. O Psiphon de lá precisa alcançar o mesmo nó da Cloudflare que a sua linha alcança (do Irã, DE alcança). A conexão demora mais</string>
     <string name="aether_lab_psiphon_bundled_list">Começar pela lista de servidores incluída</string>
     <string name="aether_hint_psiphon_bundled_list">Ativado: o Psiphon se conecta de imediato aos servidores de psiphon_servers.dat e só baixa uma lista nova quando eles falham. Desativado: ele baixa uma lista nova antes da primeira conexão, então a lista precisa estar acessível, como fica por trás do WARP</string>
     <string name="aether_action_clear_psiphon">Limpar dados do Psiphon</string>
@@ -683,13 +690,14 @@
     <string name="aether_lab_ech_domain">Domínio do ECH</string>
     <string name="aether_invalid_ech_dns">O DNS do ECH deve ser udp://IP, tcp://IP ou o endereço https:// de um servidor DNS-over-HTTPS</string>
     <string name="aether_invalid_ech_domain">O domínio do ECH deve ser um nome de domínio, como cloudflare-ech.com</string>
-    <string name="aether_invalid_masque_sni">O SNI do MASQUE deve ser um nome de domínio, como chatgpt.com</string>
+    <string name="aether_invalid_masque_sni">O SNI do MASQUE deve ser um nome de domínio, como chatgpt.com, uma lista deles separada por vírgulas, ou auto</string>
     <string name="aether_lab_dns">DNS dentro do túnel</string>
     <string name="aether_hint_dns">Separados por vírgula; deixe em branco para usar 1.1.1.1 e 1.0.0.1</string>
     <string name="aether_invalid_dns">Informe endereços de resolvedores, como 1.1.1.1 ou 10.0.0.1:5353, separados por vírgulas</string>
     <string name="aether_lab_exit_loc">Local de saída</string>
     <string name="aether_hint_exit_loc">DE,SE permite apenas esses; !IR,RU recusa esses; em branco aceita qualquer um</string>
     <string name="aether_invalid_exit_loc">Informe códigos de país de duas letras separados por vírgulas, com um ! no início para recusá-los</string>
+    <string name="aether_invalid_nat64">O NAT64 aceita off, os países NL, GB, FI e US, ou prefixos IPv6 /96, separados por vírgulas</string>
     <string name="aether_lab_tor_relays">Fontes de pontes</string>
     <string name="aether_lab_other_settings">Outras configurações</string>
     <string name="aether_lab_command">Comando do Aether</string>
@@ -735,6 +743,8 @@
     <string name="aether_keys_lab_enroll_address">Endereço da API</string>
     <string name="aether_keys_hint_ech">Oculta o nome do servidor nas chamadas à API do WARP; sem uma chave ECH utilizável, nenhuma chave WARP é solicitada</string>
     <string name="aether_lab_fingerprint">Fingerprint</string>
+    <string name="aether_lab_opener">Abertura</string>
+    <string name="aether_hint_opener">Enviada antes de cada handshake HTTP/3, para que uma rede que corta fluxos UDP desconhecidos a deixe passar como uma chamada</string>
     <string name="aether_keys_invalid_enroll_address">O endereço da API deve ser um endereço IP ou um nome de domínio, com ou sem porta, como 188.114.97.6:443 ou [2606:4700::1]:8443</string>
     <string name="aether_keys_lab_api_sni">Nome do servidor da API (SNI)</string>
     <string name="aether_keys_lab_api_host">Host da API</string>
@@ -793,6 +803,17 @@
         <item>Automática</item>
         <item>Apenas fronting via CDN</item>
         <item>Apenas direta</item>
+    </string-array>
+    <string-array name="aether_opener_entries">
+        <item>Automática</item>
+        <item>STUN</item>
+        <item>QUIC v2</item>
+        <item>Desativada</item>
+    </string-array>
+    <string-array name="aether_psiphon_tactics_entries">
+        <item>Automáticas</item>
+        <item>Desativadas</item>
+        <item>Ativadas</item>
     </string-array>
     <string-array name="aether_tor_entries">
         <item>Desativado</item>

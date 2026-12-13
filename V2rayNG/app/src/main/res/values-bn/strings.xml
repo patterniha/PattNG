@@ -613,6 +613,7 @@
     <string name="aether_lab_protocol">প্রোটোকল</string>
     <string name="aether_lab_transport">ট্রান্সপোর্ট</string>
     <string name="aether_lab_masque_sni">MASQUE সার্ভার নাম (SNI)</string>
+    <string name="aether_hint_masque_sni">একটি নাম, কমা দিয়ে আলাদা তালিকা, অথবা Cloudflare-এর নিজস্ব নামের জন্য auto; স্ক্যান যে নাম সাড়া দিয়েছে সেটি প্রথমে রাখে</string>
     <string name="aether_lab_scan_mode">স্ক্যান মোড</string>
     <string name="aether_lab_obfuscation">অবফাসকেশন</string>
     <string name="aether_lab_ip_version">IP সংস্করণ</string>
@@ -638,6 +639,7 @@
     <string name="aether_lab_wiw_inner">ভিতরের হপ</string>
     <string name="aether_hint_endpoint">স্ক্যান করতে খালি রাখুন</string>
     <string name="aether_hint_gool_peer">WARP যে এন্ডপয়েন্ট দেয় সেটি ব্যবহার করতে খালি রাখুন</string>
+    <string name="aether_hint_nat64">WireGuard কীভাবে তার এন্ডপয়েন্টে পৌঁছায়। ডিফল্ট: প্রস্থানের অবস্থান যেটির অনুমতি দেয় NL, GB, FI বা US-এর এমন একটি পাবলিক NAT64 দিয়ে, যার দেশ প্রস্থান দেশ হয়। off সরাসরি সংযোগ করে; অথবা দেশ (NL,GB) বা IPv6 /96 প্রিফিক্স লিখুন</string>
     <string name="aether_action_scan">সার্ভার খুঁজুন</string>
     <string name="aether_action_scanning">স্ক্যান করা হচ্ছে…</string>
     <string name="aether_scan_success">সার্ভার পাওয়া গেছে</string>
@@ -656,11 +658,16 @@
     <string name="aether_listen_port_shared">Aether কমান্ড কোরকে তার দুটি লিসেনার দিয়ে %1$d-এ শুনতে বলে (কমান্ড যে লিসেনারের উল্লেখ করে না, সেটিও শোনে: অ্যাপ যেটিতে সংযোগ করে সেটি Aether-এর লিসেন পোর্টে, অন্যগুলো কোরের ডিফল্ট পোর্টে: 1819, 1820 বা 1821); প্রতিটি লিসেনারকে আলাদা পোর্ট দিন</string>
     <string name="aether_lab_psiphon">Psiphon</string>
     <string name="aether_lab_psiphon_mode">Psiphon সংযোগ</string>
+    <string name="aether_lab_psiphon_tactics">Psiphon কৌশল</string>
+    <string name="aether_hint_psiphon_tactics">সংযোগের আগে Psiphon আপনার নেটওয়ার্কের জন্য যে সেটিংস আনে। স্বয়ংক্রিয় মোড এগুলো বন্ধ রাখে, কারণ এখানে Psiphon সবসময় প্রক্সির পেছনে চলে</string>
     <string name="aether_lab_psiphon_cdn_ips">CDN ফ্রন্টিং IP</string>
     <string name="aether_lab_psiphon_cdn_sni">CDN ফ্রন্টিং সার্ভার নাম (SNI)</string>
     <string name="aether_hint_psiphon_list">কমা দিয়ে আলাদা করুন; খালি রাখলে অন্তর্নির্মিত তালিকা ব্যবহৃত হবে</string>
     <string name="aether_lab_psiphon_region">প্রস্থান দেশ</string>
     <string name="aether_psiphon_region_any">যেকোনো দেশ</string>
+    <string name="aether_lab_handshake_via">Psiphon দিয়ে হ্যান্ডশেক</string>
+    <string name="aether_handshake_via_off">বন্ধ</string>
+    <string name="aether_hint_handshake_via">এই দেশের Psiphon HTTP/3 হ্যান্ডশেক করে; তারপর সংযোগ পূর্ণ গতিতে আপনার লাইনে সরে আসে এবং WARP-এর প্রস্থান সেই দেশেই থাকে। সেখানকার Psiphon-কে আপনার লাইন যে Cloudflare নোডে পৌঁছায় সেখানে পৌঁছাতে হবে (ইরান থেকে DE পৌঁছায়)। সংযোগে বেশি সময় লাগে</string>
     <string name="aether_lab_psiphon_bundled_list">অ্যাপের সাথে দেওয়া সার্ভার তালিকা থেকে শুরু</string>
     <string name="aether_hint_psiphon_bundled_list">চালু: Psiphon সঙ্গে সঙ্গে psiphon_servers.dat-এর সার্ভারগুলো চেষ্টা করে এবং সেগুলো ব্যর্থ হলেই নতুন তালিকা আনে। বন্ধ: প্রথম সংযোগের আগে নতুন তালিকা আনে, তাই তালিকাটি পৌঁছানোর মতো হতে হবে, যেমন WARP-এর পেছন থেকে</string>
     <string name="aether_action_clear_psiphon">Psiphon ডেটা মুছুন</string>
@@ -685,13 +692,14 @@
     <string name="aether_lab_ech_domain">ECH ডোমেইন</string>
     <string name="aether_invalid_ech_dns">ECH DNS হতে হবে udp://IP, tcp://IP অথবা কোনো DNS-over-HTTPS সার্ভারের https:// ঠিকানা</string>
     <string name="aether_invalid_ech_domain">ECH ডোমেইন একটি ডোমেইন নাম হতে হবে, যেমন cloudflare-ech.com</string>
-    <string name="aether_invalid_masque_sni">MASQUE সার্ভার নাম (SNI) একটি ডোমেইন নাম হতে হবে, যেমন chatgpt.com</string>
+    <string name="aether_invalid_masque_sni">MASQUE সার্ভার নাম (SNI) একটি ডোমেইন নাম হতে হবে, যেমন chatgpt.com, অথবা কমা দিয়ে আলাদা এমন নামের তালিকা, অথবা auto</string>
     <string name="aether_lab_dns">টানেলের ভিতরের DNS</string>
     <string name="aether_hint_dns">কমা দিয়ে আলাদা করুন; খালি রাখলে 1.1.1.1 ও 1.0.0.1</string>
     <string name="aether_invalid_dns">1.1.1.1 বা 10.0.0.1:5353-এর মতো রিজলভার ঠিকানা কমা দিয়ে আলাদা করে লিখুন</string>
     <string name="aether_lab_exit_loc">প্রস্থানের অবস্থান</string>
     <string name="aether_hint_exit_loc">DE,SE শুধু সেগুলো অনুমোদন করে; !IR,RU সেগুলো প্রত্যাখ্যান করে; খালি রাখলে যেকোনোটি</string>
     <string name="aether_invalid_exit_loc">কমা দিয়ে আলাদা করা দুই অক্ষরের দেশের কোড লিখুন, প্রত্যাখ্যানের জন্য শুরুতে !</string>
+    <string name="aether_invalid_nat64">NAT64 শুধু off, NL, GB, FI ও US দেশ, অথবা কমা দিয়ে আলাদা IPv6 /96 প্রিফিক্স গ্রহণ করে</string>
     <string name="aether_lab_tor_relays">ব্রিজের উৎস</string>
     <string name="aether_lab_other_settings">অন্যান্য সেটিংস</string>
     <string name="aether_lab_command">Aether কমান্ড</string>
@@ -737,6 +745,8 @@
     <string name="aether_keys_lab_enroll_address">API ঠিকানা</string>
     <string name="aether_keys_hint_ech">WARP API-এর অনুরোধে সার্ভার নাম লুকায়; ব্যবহারযোগ্য ECH কী ছাড়া কোনো WARP কী চাওয়া হয় না</string>
     <string name="aether_lab_fingerprint">ফিঙ্গারপ্রিন্ট</string>
+    <string name="aether_lab_opener">ওপেনার</string>
+    <string name="aether_hint_opener">প্রতিটি HTTP/3 হ্যান্ডশেকের আগে পাঠানো হয়, যাতে অচেনা UDP প্রবাহ কেটে দেওয়া নেটওয়ার্ক এটিকে কলের মতো যেতে দেয়</string>
     <string name="aether_keys_invalid_enroll_address">API ঠিকানা একটি IP ঠিকানা বা ডোমেইন নাম হতে হবে, পোর্টসহ বা পোর্ট ছাড়া, যেমন 188.114.97.6:443 বা [2606:4700::1]:8443</string>
     <string name="aether_keys_lab_api_sni">API সার্ভার নাম (SNI)</string>
     <string name="aether_keys_lab_api_host">API হোস্ট</string>
@@ -795,6 +805,17 @@
         <item>স্বয়ংক্রিয়</item>
         <item>শুধু CDN ফ্রন্টিং</item>
         <item>শুধু সরাসরি</item>
+    </string-array>
+    <string-array name="aether_opener_entries">
+        <item>স্বয়ংক্রিয়</item>
+        <item>STUN</item>
+        <item>QUIC v2</item>
+        <item>বন্ধ</item>
+    </string-array>
+    <string-array name="aether_psiphon_tactics_entries">
+        <item>স্বয়ংক্রিয়</item>
+        <item>বন্ধ</item>
+        <item>চালু</item>
     </string-array>
     <string-array name="aether_tor_entries">
         <item>বন্ধ</item>

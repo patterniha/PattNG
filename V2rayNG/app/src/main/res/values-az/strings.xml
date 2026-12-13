@@ -614,6 +614,7 @@
     <string name="aether_lab_protocol">Protokol</string>
     <string name="aether_lab_transport">Transport</string>
     <string name="aether_lab_masque_sni">MASQUE SNI</string>
+    <string name="aether_hint_masque_sni">Bir ad, vergüllə ayrılmış siyahı və ya Cloudflare-in öz adları üçün auto; skan cavab verən adı birinci qoyur</string>
     <string name="aether_lab_scan_mode">Skan rejimi</string>
     <string name="aether_lab_obfuscation">Obfuskasiya</string>
     <string name="aether_lab_ip_version">IP versiyası</string>
@@ -639,6 +640,7 @@
     <string name="aether_lab_wiw_inner">Daxili halqa</string>
     <string name="aether_hint_endpoint">Skan etmək üçün boş buraxın</string>
     <string name="aether_hint_gool_peer">WARP-ın təyin etdiyi son nöqtə üçün boş buraxın</string>
+    <string name="aether_hint_nat64">WireGuard-ın son nöqtəsinə necə çatdığı. Defolt: çıxış yerinin icazə verdiyi NL, GB, FI və ya US-dəki ictimai NAT64 vasitəsilə; onun ölkəsi çıxış olur. off birbaşa qoşulur; ya da ölkələri (NL,GB) və ya IPv6 /96 prefikslərini yazın</string>
     <string name="aether_action_scan">Son nöqtəni skan et</string>
     <string name="aether_action_scanning">Skan edilir…</string>
     <string name="aether_scan_success">Son nöqtə tapıldı</string>
@@ -657,11 +659,16 @@
     <string name="aether_listen_port_shared">Aether əmri nüvəyə iki dinləyicisi ilə %1$d portunda dinləməyi bildirir (əmrin göstərmədiyi dinləyici yenə də dinləyir: tətbiqin qoşulduğu dinləyici Aether dinləmə portunda, digərləri nüvənin standart portunda: 1819, 1820 və ya 1821); hər dinləyiciyə ayrıca port verin</string>
     <string name="aether_lab_psiphon">Psiphon</string>
     <string name="aether_lab_psiphon_mode">Psiphon bağlantısı</string>
+    <string name="aether_lab_psiphon_tactics">Psiphon taktikaları</string>
+    <string name="aether_hint_psiphon_tactics">Psiphon-un qoşulmazdan əvvəl şəbəkəniz üçün aldığı ayarlar. Avtomatik rejim onları söndürür, çünki burada Psiphon həmişə proksi arxasında işləyir</string>
     <string name="aether_lab_psiphon_cdn_ips">CDN fronting IP-ləri</string>
     <string name="aether_lab_psiphon_cdn_sni">CDN fronting server adları</string>
     <string name="aether_hint_psiphon_list">Vergüllə ayrılmış; daxili siyahı üçün boş buraxın</string>
     <string name="aether_lab_psiphon_region">Çıxış ölkəsi</string>
     <string name="aether_psiphon_region_any">İstənilən ölkə</string>
+    <string name="aether_lab_handshake_via">Psiphon vasitəsilə əl sıxışması</string>
+    <string name="aether_handshake_via_off">Söndürülüb</string>
+    <string name="aether_hint_handshake_via">Bu ölkədəki Psiphon HTTP/3 əl sıxışmasını edir; sonra bağlantı tam sürətlə sizin xəttinizə keçir və WARP çıxışı o ölkədə qalır. Oradakı Psiphon xəttinizin çatdığı eyni Cloudflare qovşağına çatmalıdır (İrandan DE çatır). Qoşulma daha uzun çəkir</string>
     <string name="aether_lab_psiphon_bundled_list">Daxili server siyahısından başla</string>
     <string name="aether_hint_psiphon_bundled_list">Aktiv: Psiphon psiphon_servers.dat faylındakı serverlərə dərhal qoşulur və təzə siyahını yalnız onlar uğursuz olduqda yükləyir. Deaktiv: ilk bağlantıdan əvvəl təzə siyahı yükləyir, ona görə siyahı əlçatan olmalıdır, WARP arxasında olduğu kimi</string>
     <string name="aether_action_clear_psiphon">Psiphon məlumatlarını təmizlə</string>
@@ -686,13 +693,14 @@
     <string name="aether_lab_ech_domain">ECH domeni</string>
     <string name="aether_invalid_ech_dns">ECH DNS udp://IP, tcp://IP və ya DNS-over-HTTPS serverinin https:// ünvanı olmalıdır</string>
     <string name="aether_invalid_ech_domain">ECH domeni domen adı olmalıdır, məsələn cloudflare-ech.com</string>
-    <string name="aether_invalid_masque_sni">MASQUE SNI domen adı olmalıdır, məsələn chatgpt.com</string>
+    <string name="aether_invalid_masque_sni">MASQUE SNI domen adı olmalıdır, məsələn chatgpt.com, ya onların vergüllə ayrılmış siyahısı, ya da auto</string>
     <string name="aether_lab_dns">Tunel daxilində DNS</string>
     <string name="aether_hint_dns">Vergüllə ayrılmış; 1.1.1.1 və 1.0.0.1 üçün boş buraxın</string>
     <string name="aether_invalid_dns">Həlledici ünvanlarını vergüllə ayıraraq yazın, məsələn 1.1.1.1 və ya 10.0.0.1:5353</string>
     <string name="aether_lab_exit_loc">Çıxış yeri</string>
     <string name="aether_hint_exit_loc">DE,SE yalnız bunlara icazə verir; !IR,RU bunları rədd edir; boş qalarsa, hamısı qəbul olunur</string>
     <string name="aether_invalid_exit_loc">Vergüllə ayrılmış iki hərfli ölkə kodları yazın; rədd etmək üçün əvvəlinə ! qoyun</string>
+    <string name="aether_invalid_nat64">NAT64 off, NL, GB, FI və US ölkələrini və ya vergüllə ayrılmış IPv6 /96 prefikslərini qəbul edir</string>
     <string name="aether_lab_tor_relays">Körpü mənbələri</string>
     <string name="aether_lab_other_settings">Digər tənzimləmələr</string>
     <string name="aether_lab_command">Aether əmri</string>
@@ -738,6 +746,8 @@
     <string name="aether_keys_lab_enroll_address">API ünvanı</string>
     <string name="aether_keys_hint_ech">WARP API sorğularının server adını gizlədir; istifadə edilə bilən ECH açarı olmadan heç bir WARP açarı sorğulanmır</string>
     <string name="aether_lab_fingerprint">Barmaq izi</string>
+    <string name="aether_lab_opener">Açıcı</string>
+    <string name="aether_hint_opener">Hər HTTP/3 əl sıxışmasından əvvəl göndərilir ki, tanımadığı UDP axınlarını kəsən şəbəkə onu zəng kimi buraxsın</string>
     <string name="aether_keys_invalid_enroll_address">API ünvanı portlu və ya portsuz IP ünvanı və ya domen adı olmalıdır, məsələn 188.114.97.6:443 və ya [2606:4700::1]:8443</string>
     <string name="aether_keys_lab_api_sni">API server adı (SNI)</string>
     <string name="aether_keys_lab_api_host">API hostu</string>
@@ -796,6 +806,17 @@
         <item>Avtomatik</item>
         <item>Yalnız CDN fronting</item>
         <item>Yalnız birbaşa</item>
+    </string-array>
+    <string-array name="aether_opener_entries">
+        <item>Avtomatik</item>
+        <item>STUN</item>
+        <item>QUIC v2</item>
+        <item>Söndürülüb</item>
+    </string-array>
+    <string-array name="aether_psiphon_tactics_entries">
+        <item>Avtomatik</item>
+        <item>Söndürülüb</item>
+        <item>Aktiv</item>
     </string-array>
     <string-array name="aether_tor_entries">
         <item>Söndürülüb</item>

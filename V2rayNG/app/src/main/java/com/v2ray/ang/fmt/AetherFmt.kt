@@ -11,10 +11,12 @@ import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.AetherFingerprint
 import com.v2ray.ang.enums.AetherIpVersion
 import com.v2ray.ang.enums.AetherObfuscation
+import com.v2ray.ang.enums.AetherOpener
 import com.v2ray.ang.enums.AetherProtocol
 import com.v2ray.ang.enums.AetherPsiphon
 import com.v2ray.ang.enums.AetherPsiphonCdnSet
 import com.v2ray.ang.enums.AetherPsiphonMode
+import com.v2ray.ang.enums.AetherPsiphonTactics
 import com.v2ray.ang.enums.AetherScanMode
 import com.v2ray.ang.enums.AetherTor
 import com.v2ray.ang.enums.AetherTorBridges
@@ -36,6 +38,7 @@ object AetherFmt : FmtBase() {
         INVALID_FRAGMENT,
         INVALID_DNS,
         INVALID_EXIT_LOC,
+        INVALID_NAT64,
         INVALID_ECH_DNS,
         INVALID_ECH_DOMAIN,
         LISTEN_PORT_TAKEN,
@@ -61,8 +64,8 @@ object AetherFmt : FmtBase() {
         config.remarks = Utils.decodeURIComponent(uri.fragment.orEmpty()).ifEmpty { "Aether" }
         config.aetherProtocol = protocol.type
         config.aetherTransport = AetherTransport.fromString(queryParam["transport"]).type
-        // A name the core would not take is left out; the profile then follows the default.
-        config.aetherMasqueSni = queryParam["sni"]?.trim()?.takeIf { protocol.overMasque && isMasqueSni(it) }
+        // Names the core would not take are left out; the profile then follows the default.
+        config.aetherMasqueSni = queryParam["sni"]?.takeIf { protocol.overMasque }?.let(::masqueSniOf)
         config.aetherScanMode = AetherScanMode.fromString(queryParam["scan"]).type
         config.aetherObfuscation = AetherObfuscation.fromString(queryParam["noize"]).type
         config.aetherIpVersion = AetherIpVersion.fromString(queryParam["ip"]).type
@@ -74,11 +77,18 @@ object AetherFmt : FmtBase() {
         config.aetherEchDns = queryParam["ech_dns"]?.trim()?.takeIf { config.aetherEch == true && isEchDns(it) }
         config.aetherEchDomain = queryParam["ech_domain"]?.trim()?.takeIf { config.aetherEch == true && isEchDomain(it) }
         config.aetherFingerprint = queryParam["fingerprint"]?.let { AetherFingerprint.fromString(it).type }
+        config.aetherOpener = queryParam["opener"]?.let { AetherOpener.fromString(it) }?.takeUnless { it == AetherOpener.AUTO }?.type
+        // A region alone: a proxy's URL could not go with the upstream the app always gives the core.
+        config.aetherHandshakeVia = AetherCoreManager.handshakeRegionOf(queryParam["handshake_via"])
         config.aetherDns = queryParam["dns"]
         config.aetherExitLoc = queryParam["exit_loc"]
+        // A setting the core would not take is left out; the profile then reaches its WireGuard hop the default way.
+        config.aetherNat64 = queryParam["nat64"]?.takeIf { protocol == AetherProtocol.WG_OVER_MASQUE }?.let(::nat64Of)?.ifEmpty { null }
         // A link from before the Aether listen port was one setting for every profile may name a port of its own, which counts no more.
         config.aetherPsiphon = AetherPsiphon.fromString(queryParam["psiphon"]).type.takeUnless { it == AetherPsiphon.OFF.type }
         config.aetherPsiphonMode = queryParam["psiphon_mode"]?.let { AetherPsiphonMode.fromString(it).type }
+        config.aetherPsiphonTactics = queryParam["psiphon_tactics"]?.let { AetherPsiphonTactics.fromString(it) }
+            ?.takeUnless { it == AetherPsiphonTactics.AUTO }?.type
         config.aetherPsiphonCdnIps = queryParam["cdn_ips"]
         config.aetherPsiphonCdnSni = queryParam["cdn_sni"]
         config.aetherPsiphonCdnSets = queryParam["cdn_sets"]
@@ -128,8 +138,8 @@ object AetherFmt : FmtBase() {
         config.aetherExitLoc?.takeIf { it.isNotBlank() }?.let { query["exit_loc"] = it }
         if (protocol.overMasque) {
             query["transport"] = AetherTransport.fromString(config.aetherTransport).type
-            // The default needs no word, and a name the core would not take goes nowhere.
-            config.aetherMasqueSni?.trim()?.takeIf { it != AppConfig.AETHER_MASQUE_SNI && isMasqueSni(it) }
+            // The default needs no word, and names the core would not take go nowhere.
+            config.aetherMasqueSni?.let(::masqueSniOf)?.takeIf { it != AppConfig.AETHER_MASQUE_SNI }
                 ?.let { query["sni"] = it }
             if (config.aetherFragment == true) {
                 query["fragment"] = "1"
@@ -150,19 +160,32 @@ object AetherFmt : FmtBase() {
             // Chrome's is the default and needs no word.
             AetherFingerprint.fromString(config.aetherFingerprint).takeUnless { it == AetherFingerprint.CHROME }
                 ?.let { query["fingerprint"] = it.type }
+            // Auto is the core's own and needs no word, and MASQUE over HTTP/2 makes no HTTP/3 handshake to send it ahead of.
+            AetherOpener.fromString(config.aetherOpener).takeUnless { it == AetherOpener.AUTO || overHttp2 }
+                ?.let { query["opener"] = it.type }
         }
+        // Only where the core takes it, as the core is given it.
+        val handshakeVia = AetherCoreManager.handshakeViaOf(config)
+        handshakeVia?.let { query["handshake_via"] = it }
         if (protocol.twoHops) {
             AetherEndpoint.parse(config.aetherWiwOuter)?.let { query["outer"] = it.toString() }
             AetherEndpoint.parse(config.aetherWiwInner)?.let { query["inner"] = it.toString() }
         }
+        // Auto is the default and needs no word, and a setting the core would not take goes nowhere.
+        if (protocol == AetherProtocol.WG_OVER_MASQUE) {
+            config.aetherNat64?.let(::nat64Of)?.takeIf { it.isNotEmpty() }?.let { query["nat64"] = it }
+        }
         val psiphon = AetherPsiphon.fromString(config.aetherPsiphon)
-        if (psiphon != AetherPsiphon.OFF) {
-            query["psiphon"] = psiphon.type
+        // The Psiphon that makes the HTTP/3 handshake takes the settings of the tunnel's own, but the exit country.
+        if (psiphon != AetherPsiphon.OFF || handshakeVia != null) {
+            if (psiphon != AetherPsiphon.OFF) query["psiphon"] = psiphon.type
             query["psiphon_mode"] = AetherPsiphonMode.fromString(config.aetherPsiphonMode).type
+            AetherPsiphonTactics.fromString(config.aetherPsiphonTactics).takeUnless { it == AetherPsiphonTactics.AUTO }
+                ?.let { query["psiphon_tactics"] = it.type }
             config.aetherPsiphonCdnIps?.takeIf { it.isNotBlank() }?.let { query["cdn_ips"] = it }
             config.aetherPsiphonCdnSni?.takeIf { it.isNotBlank() }?.let { query["cdn_sni"] = it }
             config.aetherPsiphonCdnSets?.takeIf { it.isNotBlank() }?.let { query["cdn_sets"] = it }
-            config.aetherPsiphonRegion?.takeIf { it.isNotBlank() }?.let { query["region"] = it }
+            if (psiphon != AetherPsiphon.OFF) config.aetherPsiphonRegion?.takeIf { it.isNotBlank() }?.let { query["region"] = it }
             if (config.aetherPsiphonBundledList == false) query["psiphon_bundled"] = "0"
         }
         val tor = AetherTor.fromString(config.aetherTor)
@@ -196,6 +219,7 @@ object AetherFmt : FmtBase() {
             ?: normalizeEndpoints(config)
             ?: normalizeDns(config)
             ?: normalizeExitLoc(config)
+            ?: normalizeNat64(config)
             ?: normalizeEch(config)
             ?: normalizePsiphon(config)
             ?: normalizeTor(config)
@@ -254,6 +278,51 @@ object AetherFmt : FmtBase() {
     }
 
     private val exitRule = Regex("!?[A-Z]{2}(,[A-Z]{2})*")
+
+    /**
+     * How WireGuard over MASQUE reaches its WireGuard hop, as the core reads it, see [nat64Of]: refused only while such a
+     * tunnel takes it, and otherwise kept as written, as the MASQUE SNI is; auto, the default, is stored as none.
+     */
+    private fun normalizeNat64(config: ProfileItem): Problem? {
+        val text = config.aetherNat64?.trim().orEmpty()
+        val setting = nat64Of(text)
+        val inUse = AetherProtocol.fromString(config.aetherProtocol) == AetherProtocol.WG_OVER_MASQUE &&
+            AetherPsiphon.fromString(config.aetherPsiphon) != AetherPsiphon.ONLY &&
+            AetherTor.fromString(config.aetherTor) != AetherTor.ONLY
+        if (inUse && setting == null) return Problem.INVALID_NAT64
+        config.aetherNat64 = (setting ?: text).ifEmpty { null }
+        return null
+    }
+
+    /**
+     * [value] as the core's --nat64 takes it (aether nat64.rs), written back the way it reads it: blank for auto, the
+     * default, off, or a comma list of the countries it knows public NAT64s in and IPv6 /96 prefixes, the countries in
+     * capitals, nothing twice; null when the core would refuse it.
+     */
+    internal fun nat64Of(value: String): String? {
+        val spec = value.trim()
+        if (spec.isEmpty() || spec.equals("auto", ignoreCase = true)) return ""
+        if (spec.equals("off", ignoreCase = true)) return "off"
+        val items = spec.split(',').map { item ->
+            val text = item.trim()
+            if (text.length == 2 && text.all { it in 'A'..'Z' || it in 'a'..'z' }) {
+                text.uppercase(Locale.ROOT).takeIf { it in nat64Countries } ?: return null
+            } else {
+                text.takeIf { isNat64Prefix(it) } ?: return null
+            }
+        }
+        return items.distinct().joinToString(",")
+    }
+
+    /** The countries the core knows public NAT64s in (aether nat64.rs, PUBLIC). */
+    private val nat64Countries = setOf("NL", "GB", "FI", "US")
+
+    /** An IPv6 address, in brackets or not, with /96 after it or nothing, as the core reads a NAT64 prefix; no scope. */
+    private fun isNat64Prefix(text: String): Boolean {
+        if (text.substringAfter('/', "96").trim() != "96") return false
+        val address = text.substringBefore('/').trim().trimStart('[').trimEnd(']')
+        return '%' !in address && AetherCoreManager.isIpv6Literal(address)
+    }
 
     /**
      * Where the ECH key comes from, as the core reads it: the resolver and the domain, kept as written whether ECH is
@@ -336,19 +405,46 @@ object AetherFmt : FmtBase() {
     private val echDomainLabel = Regex("[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?")
 
     /**
-     * The server name the MASQUE handshakes put in their ClientHello, as the core reads it: left out when it is the
-     * default, so that a profile follows the default, and otherwise kept as written whatever the protocol, as the ECH
-     * settings are. It is refused only while a MASQUE tunnel takes it, over MASQUE with a WARP tunnel; one the core
-     * would not take waits there, out of use, as one of the ECH settings does.
+     * The server names the MASQUE handshakes put in their ClientHello, as the core reads them, see [masqueSniOf]: left
+     * out when they are the default, so that a profile follows the default, and otherwise kept whatever the protocol, as
+     * the ECH settings are. They are refused only while a MASQUE tunnel takes them, over MASQUE with a WARP tunnel; names
+     * the core would not take wait there, out of use, as one of the ECH settings does.
      */
     private fun normalizeMasqueSni(config: ProfileItem): Problem? {
-        val name = config.aetherMasqueSni?.trim().orEmpty()
+        val names = config.aetherMasqueSni?.trim().orEmpty()
+        val setting = masqueSniOf(names)
         val inUse = AetherProtocol.fromString(config.aetherProtocol).overMasque &&
             AetherPsiphon.fromString(config.aetherPsiphon) != AetherPsiphon.ONLY &&
             AetherTor.fromString(config.aetherTor) != AetherTor.ONLY
-        if (inUse && name.isNotEmpty() && !isMasqueSni(name)) return Problem.INVALID_MASQUE_SNI
-        config.aetherMasqueSni = name.takeUnless { it.isEmpty() || it == AppConfig.AETHER_MASQUE_SNI }
+        if (inUse && names.isNotEmpty() && setting == null) return Problem.INVALID_MASQUE_SNI
+        config.aetherMasqueSni = (setting ?: names).takeUnless { it.isEmpty() || it == AppConfig.AETHER_MASQUE_SNI }
         return null
+    }
+
+    /**
+     * [value] as the core's --masque-sni takes it (aether sni.rs), written back the way it reads it: auto alone, or one
+     * server name or a comma list of them, each one [isMasqueSni] takes, with no name twice; null when the core would
+     * refuse it, and for a blank value, which leaves the profile to the app's default where the core would take auto.
+     */
+    internal fun masqueSniOf(value: String): String? {
+        val text = value.trim()
+        if (text.equals(MASQUE_SNI_AUTO, ignoreCase = true)) return MASQUE_SNI_AUTO
+        val names = text.split(',').map { it.trim() }
+        if (names.any { it.isEmpty() || it.equals(MASQUE_SNI_AUTO, ignoreCase = true) || !isMasqueSni(it) }) return null
+        return names.distinctBy { it.removeSuffix(".") }.joinToString(",")
+    }
+
+    /** What --masque-sni takes for the core's own list of Cloudflare's names. */
+    private const val MASQUE_SNI_AUTO = "auto"
+
+    /**
+     * The MASQUE SNI [current] with [name] first: the name a scan moved to when only gateways reached with it answered.
+     * A session on the gateway the scan found sends the first name of the list, so auto, whose first name is another,
+     * becomes that name alone (aether sni.rs and modes/masque.rs).
+     */
+    fun withMasqueSniFirst(current: String, name: String): String {
+        val names = current.split(',').map { it.trim() }.filter { it.isNotEmpty() && !it.equals(MASQUE_SNI_AUTO, ignoreCase = true) }
+        return (listOf(name) + names.filterNot { it.removeSuffix(".") == name.removeSuffix(".") }).joinToString(",")
     }
 
     /**
@@ -364,9 +460,14 @@ object AetherFmt : FmtBase() {
 
     private fun normalizePsiphon(config: ProfileItem): Problem? {
         val psiphon = AetherPsiphon.fromString(config.aetherPsiphon)
-        if (psiphon == AetherPsiphon.OFF) {
+        // The Psiphon that makes the HTTP/3 handshake takes the settings below as well, but the exit country: it leaves
+        // from its region, which is all it is told; anything else of the setting is left out.
+        config.aetherHandshakeVia = AetherCoreManager.handshakeRegionOf(config.aetherHandshakeVia)
+        val handshakeVia = AetherCoreManager.handshakeViaOf(config) != null
+        if (psiphon == AetherPsiphon.OFF && !handshakeVia) {
             config.aetherPsiphon = null
             config.aetherPsiphonMode = null
+            config.aetherPsiphonTactics = null
             config.aetherPsiphonCdnIps = null
             config.aetherPsiphonCdnSni = null
             config.aetherPsiphonCdnSets = null
@@ -379,12 +480,16 @@ object AetherFmt : FmtBase() {
         if (psiphon == AetherPsiphon.REVERSE && !AetherProtocol.fromString(config.aetherProtocol).overMasque) {
             return Problem.PSIPHON_NEEDS_MASQUE
         }
-        config.aetherPsiphon = psiphon.type
+        config.aetherPsiphon = psiphon.type.takeUnless { psiphon == AetherPsiphon.OFF }
         config.aetherPsiphonMode = AetherPsiphonMode.fromString(config.aetherPsiphonMode).type
+        // Automatic is the core's own choice and needs no word.
+        config.aetherPsiphonTactics = AetherPsiphonTactics.fromString(config.aetherPsiphonTactics)
+            .takeUnless { it == AetherPsiphonTactics.AUTO }?.type
         config.aetherPsiphonCdnIps = commaList(config.aetherPsiphonCdnIps)
         config.aetherPsiphonCdnSni = commaList(config.aetherPsiphonCdnSni)
         config.aetherPsiphonCdnSets = AetherPsiphonCdnSet.join(AetherPsiphonCdnSet.parse(config.aetherPsiphonCdnSets))
-        config.aetherPsiphonRegion = config.aetherPsiphonRegion?.trim()?.uppercase(Locale.ROOT)?.ifEmpty { null }
+        config.aetherPsiphonRegion = config.aetherPsiphonRegion?.trim()?.uppercase(Locale.ROOT)
+            ?.takeUnless { it.isEmpty() || psiphon == AetherPsiphon.OFF }
         // Stored only when it says no; yes is the default and needs no word.
         config.aetherPsiphonBundledList = config.aetherPsiphonBundledList?.takeUnless { it }
         return null

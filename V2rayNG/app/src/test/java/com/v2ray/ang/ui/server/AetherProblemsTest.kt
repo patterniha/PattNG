@@ -33,6 +33,7 @@ class AetherProblemsTest {
             AetherFmt.Problem.INVALID_FRAGMENT to R.string.aether_invalid_fragment,
             AetherFmt.Problem.INVALID_DNS to R.string.aether_invalid_dns,
             AetherFmt.Problem.INVALID_EXIT_LOC to R.string.aether_invalid_exit_loc,
+            AetherFmt.Problem.INVALID_NAT64 to R.string.aether_invalid_nat64,
             AetherFmt.Problem.INVALID_ECH_DNS to R.string.aether_invalid_ech_dns,
             AetherFmt.Problem.INVALID_ECH_DOMAIN to R.string.aether_invalid_ech_domain,
             AetherFmt.Problem.PSIPHON_NEEDS_MASQUE to R.string.aether_psiphon_needs_masque,
