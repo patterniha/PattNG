@@ -11,7 +11,7 @@
     <string name="action_cancel">لغوه کول</string>
     <string name="migration_fail">د معلوماتو لېږد ناکام شو!</string>
     <string name="pull_down_to_refresh">مهرباني وکړئ د تازه کولو لپاره ښکته یې راکاږئ!</string>
-    <string name="notification_channel_service">د v2rayNG خدمت</string>
+    <string name="notification_channel_service">د PattNG خدمت</string>
     <string name="notification_channel_subscription_updates">د ګډون تازه کېدل</string>
     <string name="notification_channel_connection_checks">د اتصال ازموینې</string>
     <string name="notification_action_stop_v2ray">درول</string>
@@ -80,6 +80,12 @@
     <string name="server_lab_path_grpc">gRPC serviceName</string>
     <string name="server_lab_path_masque">MASQUE لار</string>
     <string name="server_lab_stream_fingerprint">ګوتې نښه (Fingerprint)</string>
+    <string name="server_lab_cipher_suites">د کوډ کولو سیټونه (Cipher Suites)</string>
+    <string name="server_lab_curve_preferences">د منحنیو لومړیتوبونه (Curve Preferences)</string>
+    <string name="server_lab_enable_session_resumption">د ناستې بیا پیلول فعالول (Session Resumption)</string>
+    <string name="toast_cipher_suites_need_unsafe">cipherSuites یوازې د unsafe ګوتې نښې سره پلي کېږي. unsafe وټاکئ، یا cipherSuites پاک کړئ.</string>
+    <string name="toast_curve_preferences_need_unsafe">curvePreferences یوازې د unsafe ګوتې نښې سره پلي کېږي. unsafe وټاکئ، یا curvePreferences پاک کړئ.</string>
+    <string name="toast_websocket_alpn_http1_only">WebSocket او HTTPUpgrade یوازې د http/1.1 alpn سره یا له alpn پرته وصلېږي. http/1.1 وټاکئ، یا alpn خالي پرېږدئ.</string>
     <string name="server_lab_allow_insecure">allowInsecure</string>
     <string name="server_lab_address3">پته</string>
     <string name="server_lab_port3">پورټ</string>
@@ -136,6 +142,18 @@
     <string name="server_lab_xdrive_secrets">د xdrive رازونه، په کامو سره جلا (Google Drive: ClientID,ClientSecret,RefreshToken؛ S3: AccessKey,SecretKey[,SessionToken])</string>
     <string name="server_lab_xdrive_extra">د xdrive اضافي خام JSON، بڼه: { XDriveObject } (s3, template, xmux…)</string>
     <string name="server_lab_final_mask">د finalMask خام JSON، بڼه: { FinalMaskObject }</string>
+    <string name="preset_replace_title">%1$s بدل شي؟</string>
+    <string name="preset_replace_message">اوسنی %1$s په لیست کې نشته او له منځه به ولاړ شي. په %2$s یې بدل کړئ؟</string>
+    <string name="preset_action_replace">بدلول</string>
+    <string name="preset_default">ډیفالټ</string>
+    <string name="acc_choose_preset">یو چمتو %1$s ټاکل</string>
+    <string name="server_lab_dial_mode" translatable="false">dialMode</string>
+    <string name="server_lab_tcp_user_timeout" translatable="false">tcpUserTimeout</string>
+    <string name="server_hint_tcp_user_timeout">ملي ثانیې (لکه 10000). خالي = د سیسټم ډیفالټ.</string>
+    <string name="server_lab_ech_outbound">د echOutbound خام JSON، بڼه: { OutboundObject }</string>
+    <string name="toast_ech_outbound_needs_ech_config_list">echOutbound ته echConfigList اړین دی</string>
+    <string name="toast_ech_outbound_invalid_tag">echOutbound داسې \"tag\" ته اړتیا لري چې خالي نه وي، direct یا block نه وي، او په proxy پیل نه شي</string>
+    <string name="toast_ech_outbound_tag_conflict">د echOutbound ټګ \"%1$s\" دمخه بل وتونکی کاروي</string>
     <string name="server_lab_verify_peer_cert_by_name">د مقابل لوري سند د نوم له مخې تایید کړئ</string>
     <string name="server_lab_pinned_ca256">د سند ګوتې نښه (SHA-256)</string>
     <string name="server_lab_browser_dialer">Browser Dialer فعالول</string>
@@ -232,6 +250,7 @@
     <string name="summary_pref_proxy_sharing_enabled">نورې وسیلې کولی شي ستاسو د IP پتې له لارې محلي پراکسي ته وصل شي. د غیرمجاز اتصالونو د مخنیوي لپاره یوازې په باوري شبکو کې یې فعال کړئ</string>
     <string name="toast_warning_pref_proxysharing_short">له LAN څخه اتصال ته اجازه ورکړل شوه. ډاډ ترلاسه کړئ چې په باوري شبکه کې یاست</string>
     <string name="title_pref_socks_port">د محلي پراکسي پورټ</string>
+    <string name="title_pref_aether_listen_port">د Aether د اورېدو پورټ</string>
     <string name="title_pref_enable_local_proxy">محلي پراکسي فعالول</string>
     <string name="summary_pref_enable_local_proxy">کله چې غیرفعال وي، هېڅ SOCKS پراکسي شتون نه لري، نو د ګډون تازه کول او ورته کړنې پراکسي نه شي کارولی</string>
     <string name="summary_pref_socks_enable_udp">د UDP د کارولو پر مهال د SOCKS5 تصدیق بشپړ خوندي نه دی.</string>
@@ -263,6 +282,7 @@
     <string name="title_oss_license">د خلاصې سرچینې جوازونه</string>
     <string name="title_translators">ژباړونکي</string>
     <string name="title_tg_channel">د ټلګرام چینل</string>
+    <string name="title_donate">مالي ملاتړ</string>
     <string name="title_pref_promotion">ترویج</string>
     <string name="title_pref_auto_update_subscription">ګډونونه په اتوماتيک ډول تازه کول</string>
     <string name="summary_pref_auto_update_subscription">ستاسو ګډونونه په شالید کې په ټاکلو واټنونو کې په اتوماتيک ډول تازه کوي. د وسیلې پورې اړه لري، ښايي دا ځانګړتیا تل کار ونه کړي</string>
@@ -302,6 +322,9 @@
     <string name="sub_setting_url">اختیاري URL</string>
     <string name="sub_setting_request_headers">د غوښتنې سرلیکونه (د JSON بڼه)</string>
     <string name="sub_setting_filter">د یادښت فلټر (منظم اظهار / regex)</string>
+    <string name="sub_setting_override_address">پته بدلول</string>
+    <string name="sub_setting_override_port">پورټ بدلول</string>
+    <string name="sub_setting_override_tip">د ګډون د ارزښت د ساتلو لپاره یې خالي پرېږدئ</string>
     <string name="sub_setting_enable">تازه کول فعالول</string>
     <string name="sub_auto_update">اتوماتيک تازه کول فعالول</string>
     <string name="sub_allow_insecure_url">ناخوندي HTTP پتې ته اجازه ورکول</string>
@@ -311,6 +334,7 @@
     <string name="sub_setting_entry_proxy_tip">ټاکل شوې پراکسي د دې ګډون د هر پروفایل مخې ته زیاتېږي، او د هغه پروفایل د پراکسي ځنځیر د ننوتو کړۍ په توګه کار کوي.</string>
     <string name="sub_setting_exit_proxy_tip">ټاکل شوې پراکسي د دې ګډون د هر پروفایل شا ته زیاتېږي، او د هغه پروفایل د پراکسي ځنځیر د وتو کړۍ په توګه کار کوي.</string>
     <string name="toast_invalid_update_interval">د تازه کولو ناسم واټن. لږ تر لږه 15 دقیقې دی.</string>
+    <string name="toast_invalid_override_port">د بدلولو پورټ ناسم دی. له 1 تر 65535 پورې ارزښت وکاروئ.</string>
     <string name="title_sub_update">ګډون تازه کول</string>
     <string name="title_sub_update_more">ګډون تازه کول (نور)</string>
     <string name="title_ping_all_server">د TCP ځنډ ازموینه (TCPing)</string>
@@ -368,12 +392,6 @@
     <string name="connection_running_task_left">روانې ازموینې: %s</string>
     <string name="import_subscription_success">ګډون په بریالیتوب سره وارد شو</string>
     <string name="import_subscription_failure">د ګډون واردول ناکام شول</string>
-    <string name="title_fragment_settings">د Fragment تنظیمات</string>
-    <string name="title_pref_fragment_packets">Fragment پاکټونه</string>
-    <string name="title_pref_fragment_length">د Fragment اوږدوالی (min-max)</string>
-    <string name="title_pref_fragment_interval">د Fragment واټن (min-max)</string>
-    <string name="title_pref_fragment_enabled">Fragment فعالول</string>
-    <string name="title_pref_fragment_maxsplit">د Fragment ډېر وېش</string>
     <string name="title_pref_hysteria_port_hopping_interval">د پورټ بدلون واټن (ثانیې یا min-max)</string>
     <string name="title_observatory_settings">د Observatory تنظیمات</string>
     <string name="title_pref_observatory_least_ping_interval">د leastPing واټن</string>
@@ -383,6 +401,8 @@
     <string name="title_pref_observatory_least_load_timeout">د leastLoad وخت پای</string>
     <string name="toast_invalid_observatory_duration">ناسمه موده. داسې ارزښت وکاروئ لکه 3m یا 30s.</string>
     <string name="toast_invalid_observatory_sampling">ناسمه نمونه اخیستنه. یو مثبت عدد وکاروئ.</string>
+    <string name="toast_invalid_aether_listen_port">د Aether د اورېدو پورټ لپاره له 1024 تر 65532 پورې یو پورټ وکاروئ</string>
+    <string name="toast_aether_listen_port_local_proxy">د Aether د اورېدو پورټ او له هغه وروسته درې پورټونه باید د محلي پراکسي پورټ نه وي</string>
     <string name="update_check_for_update">د تازه نسخې چک کول</string>
     <string name="update_already_latest_version">دمخه وروستۍ نسخه ده</string>
     <string name="update_new_version_found">نوې نسخه وموندل شوه: %s</string>
@@ -399,7 +419,6 @@
     <string name="server_proxy_chain_member_unselected">یو غړی وټاکئ</string>
     <string name="server_proxy_chain_members_unselected">مهرباني وکړئ د ځنځیر د هرې کرښې لپاره یو غړی وټاکئ</string>
     <string name="server_proxy_chain_members_insufficient">غړي کافي نه دي</string>
-    <string name="server_proxy_chain_members_invalid">د ځنځیر ناسم غړي: %1$s</string>
     <string name="title_configuration_backup_restore">بیک اپ او بیا رغونه</string>
     <string name="title_configuration_backup">د کانفیګ بیک اپ</string>
     <string name="title_configuration_restore">د کانفیګ بیا رغونه</string>
@@ -467,6 +486,7 @@
     <string name="acc_download_file">د منابعو فایلونه ښکته کول</string>
     <string name="acc_qr_code">QR کوډ</string>
     <string name="acc_copy_log">لاګ کاپي کول</string>
+    <string name="acc_copy_address">د %1$s پته کاپي کول</string>
     <string name="acc_clear_log">لاګ پاکول</string>
     <string name="acc_add_rule">د روټینګ قاعده زیاتول</string>
     <string name="acc_start">خدمت پیلول</string>
@@ -502,6 +522,240 @@
     <string name="tasker_blurb_stop">%1$s درول</string>
     <string name="connection_test_empty_message">هېڅ جزئیات شتون نه لري</string>
     <string name="value_unknown">نامعلوم</string>
+    <string name="aether_lab_protocol">پروتوکول</string>
+    <string name="aether_lab_transport">لېږد (Transport)</string>
+    <string name="aether_lab_masque_sni">د MASQUE SNI</string>
+    <string name="aether_hint_masque_sni">یو نوم، په کامو سره جلا لیست، یا د Cloudflare د خپلو نومونو لپاره auto؛ سکن هغه نوم لومړی ږدي چې ځواب یې ورکړ</string>
+    <string name="aether_lab_scan_mode">د سکن حالت</string>
+    <string name="aether_lab_obfuscation">مبهم کول (Obfuscation)</string>
+    <string name="aether_lab_ip_version">د IP نسخه</string>
+    <string name="aether_lab_exit_final_mask">د exit-node د finalMask خام JSON، بڼه: { FinalMaskObject }</string>
+    <string name="aether_lab_exit_tcp_user_timeout" translatable="false">exit-node tcpUserTimeout</string>
+    <string name="aether_exit_node_freedom">freedom (ډیفالټ)</string>
+    <string name="label_numbered">%1$s (%2$d)</string>
+    <string name="aether_hint_exit_node">کور د دې پروفایل د وتونکي له لارې وځي، لکه د پراکسي ځنځیر د یوه پړاو له لارې؛ لاندې finalMask، dialMode او tcpUserTimeout یوازې د freedom لپاره دي</string>
+    <string name="aether_exit_node_unusable">د exit-node پروفایل \"%1$s\" هېڅ وتونکی نه جوړوي؛ بل یو یا freedom وټاکئ</string>
+    <string name="aether_exit_node_ech_unusable">د exit-node پروفایل \"%1$s\" echOutbound نه شي کارېدای؛ په هغه پروفایل کې یې سم کړئ، یا بل یو یا freedom وټاکئ</string>
+    <string name="toast_profile_name_not_found">د \"%1$s\" په نوم هېڅ پروفایل ونه موندل شو</string>
+    <string name="toast_profile_name_duplicate">د \"%1$s\" په نوم دوه پروفایلونه وموندل شول؛ مهرباني وکړئ د یوه نوم بدل کړئ</string>
+    <string name="toast_profile_no_server">پروفایل \"%1$s\" د سرور پته نه لري، نو د پراکسي ځنځیر له هغه نه شي تېرېدای</string>
+    <string name="toast_profile_group_not_fallback">\"%1$s\" د پالیسۍ ډله ده، او د پالیسۍ ډله بدیل وتونکی (fallback) نه شي کېدای؛ بل پروفایل وټاکئ</string>
+    <string name="toast_profile_group_not_hop">\"%1$s\" د پالیسۍ ډله ده، نو د پراکسي ځنځیر له هغې نه شي تېرېدای؛ بل پروفایل وټاکئ</string>
+    <string name="toast_profile_chain_not_hop">\"%1$s\" د پراکسي ځنځیر دی، نو بل د پراکسي ځنځیر له هغه نه شي تېرېدای؛ بل پروفایل وټاکئ</string>
+    <string name="toast_profile_custom_not_hop">\"%1$s\" ځانګړی کانفیګ دی، نو د پراکسي ځنځیر له هغه نه شي تېرېدای؛ بل پروفایل وټاکئ</string>
+    <string name="toast_profile_custom_not_fallback">\"%1$s\" ځانګړی کانفیګ دی، او ځانګړی کانفیګ بدیل وتونکی (fallback) نه شي کېدای؛ بل پروفایل وټاکئ</string>
+    <string name="aether_keys_hint_fragment">WARP API ته د غوښتنو ClientHello په ټوټو کې لېږي، د هغو شبکو لپاره چې د API نوم فلټروي</string>
+    <string name="aether_lab_fragment">ClientHello ټوټه کول</string>
+    <string name="aether_lab_fragment_size">د ټوټې اندازه (بایټ)</string>
+    <string name="aether_lab_fragment_delay">د ټوټې ځنډ (ms)</string>
+    <string name="aether_lab_wiw_outer">بهرنی پړاو</string>
+    <string name="aether_lab_wiw_inner">دننی پړاو</string>
+    <string name="aether_hint_endpoint">د سکن لپاره یې خالي پرېږدئ</string>
+    <string name="aether_hint_gool_peer">د هغه endpoint لپاره یې خالي پرېږدئ چې WARP یې ټاکي</string>
+    <string name="aether_hint_nat64">WireGuard خپل endpoint ته څنګه رسېږي. ډیفالټ: په NL، GB، FI یا US کې د یوه عامه NAT64 له لارې چې د وتو ځای یې اجازه ورکوي، او د هغه هېواد د وتو ځای کېږي. off په مستقیم ډول وصلېږي؛ یا هېوادونه (NL,GB) یا د IPv6 /96 پریفکسونه ولیکئ</string>
+    <string name="aether_action_scan">د endpoint لپاره سکن کول</string>
+    <string name="aether_action_scanning">سکن کېږي…</string>
+    <string name="aether_scan_success">endpoint وموندل شو</string>
+    <string name="aether_scan_failed">هېڅ endpoint ونه موندل شو</string>
+    <string name="aether_invalid_endpoint">یوه IP پته او پورټ وکاروئ، یا د سکن لپاره پته خالي پرېږدئ</string>
+    <string name="aether_invalid_hop">یوه پته او پورټ ولیکئ، لکه 162.159.192.1:2408</string>
+    <string name="aether_same_hop">دواړه پړاوونه باید بېلې پتې ولري</string>
+    <string name="aether_invalid_fragment">یو عدد یا یو حد لکه 16-32 وکاروئ: اندازه 1–4096 بایټ، ځنډ 0–1000 ms</string>
+    <string name="aether_listen_port_taken">پورټ %1$d، چې د Aether کور پرې اوري، د کانفیګ یوه ننوتونکي نیولی دی، لکه محلي پراکسي یا هغه پورټ چې د Aether د اورېدو له پورټ درې پورته دی؛ په تنظیماتو کې د Aether د اورېدو پورټ، یا د کمانډ پورټونه بدل کړئ</string>
+    <string name="aether_secondary_port_taken">د دې کانفیګ یو ننوتونکی دمخه پر %1$d اوري، هغه پورټ چې د Aether د اورېدو له پورټ درې پورته دی او د Aether کور د هغه له لارې وځي؛ په تنظیماتو کې د Aether د اورېدو پورټ بدل کړئ</string>
+    <string name="aether_listen_port_in_use">پورټ %1$d، چې د Aether کور پرې اوري، بل اپ کاروي؛ په تنظیماتو کې د Aether د اورېدو پورټ، یا د کمانډ پورټونه بدل کړئ</string>
+    <string name="aether_secondary_port_in_use">پورټ %1$d، چې د Aether د اورېدو له پورټ درې پورته دی او Xray یې د Aether کور د وتلو لپاره پرانیزي، بل اپ کاروي؛ په تنظیماتو کې د Aether د اورېدو پورټ بدل کړئ</string>
+    <string name="aether_listen_port_invalid">د Aether کمانډ کور ته وايي چې پر %1$d واوري، چې پورټ نه دی (له 1 تر 65535)؛ د کمانډ پورټونه بدل کړئ</string>
+    <string name="aether_listen_address_invalid">د Aether کمانډ %1$s ته داسې پته ورکوي چې کور یې نه مني؛ یوه IP پته او وروسته یې پورټ ولیکئ، لکه 127.0.0.1:20808</string>
+    <string name="aether_listen_address_unreachable">د Aether کمانډ %1$s ته داسې پته ورکوي چې اپ ورسره نه وصلېږي: اپ په 127.0.0.1 کې له کور سره وصلېږي، نو 127.0.0.1، یا د ټولو پتو لپاره 0.0.0.0، او وروسته یې پورټ ولیکئ</string>
+    <string name="aether_listen_port_shared">د Aether کمانډ کور ته وايي چې د خپلو دوو اورېدونکو (listeners) سره پر %1$d واوري (هغه اورېدونکی چې کمانډ یې نه یادوي بیا هم اوري: هغه چې اپ یې د Aether د اورېدو پر پورټ وصلوي، او بل هر یو د کور پر ډیفالټ پورټ، 1819، 1820 یا 1821)؛ هر اورېدونکي ته خپل جلا پورټ ورکړئ</string>
+    <string name="aether_lab_psiphon">Psiphon</string>
+    <string name="aether_lab_psiphon_mode">د Psiphon اتصال</string>
+    <string name="aether_lab_psiphon_tactics">د Psiphon تاکتیکونه</string>
+    <string name="aether_hint_psiphon_tactics">هغه تنظیمات چې Psiphon یې له وصلېدو مخکې ستاسو د شبکې لپاره راوړي. اتوماتيک یې غیرفعال پرېږدي، ځکه چې دلته Psiphon تل د یوې پراکسي شاته چلېږي</string>
+    <string name="aether_lab_psiphon_cdn_ips">د CDN fronting IP پتې</string>
+    <string name="aether_lab_psiphon_cdn_sni">د CDN fronting د سرورونو نومونه</string>
+    <string name="aether_hint_psiphon_list">په کامو سره جلا؛ د دننني لیست لپاره یې خالي پرېږدئ</string>
+    <string name="aether_lab_psiphon_region">د وتو هېواد</string>
+    <string name="aether_psiphon_region_any">هر هېواد</string>
+    <string name="aether_lab_handshake_via">د Psiphon له لارې هینډشېک</string>
+    <string name="aether_handshake_via_off">غیرفعال</string>
+    <string name="aether_hint_handshake_via">په دې هېواد کې Psiphon د HTTP/3 هینډشېک کوي؛ بیا اتصال په بشپړ سرعت ستاسو لاین ته لېږدول کېږي، او د WARP وتون په هماغه هېواد کې پاتې کېږي. هلته Psiphon باید هماغه Cloudflare نوډ ته ورسېږي چې ستاسو لاین ورته رسېږي (له ایران څخه، DE رسېږي). وصلېدل ډېر وخت نیسي</string>
+    <string name="aether_lab_psiphon_bundled_list">له شامل شوي سرور لیست څخه پیل کول</string>
+    <string name="aether_hint_psiphon_bundled_list">فعال: Psiphon سمدستي د psiphon_servers.dat سرورونو ته وصلېږي او نوی لیست یوازې هغه وخت راوړي چې هغوی ناکام شي. غیرفعال: له لومړي اتصال مخکې نوی لیست راوړي، نو لیست باید د لاسرسي وړ وي، لکه څنګه چې د WARP شاته دی</string>
+    <string name="aether_action_clear_psiphon">د Psiphon معلومات پاکول</string>
+    <string name="aether_hint_clear_psiphon">هغه سرورونه چې Psiphon زده کړي دي او هغه لیستونه چې راوړي یې دي هېروي. بل ځل بیا له شامل شوي لیست څخه پیلېږي، یا له نوي ښکته کولو څخه کله چې پورتنی سویچ غیرفعال وي</string>
+    <string name="aether_log_psiphon_cleared">د Psiphon معلومات پاک شول</string>
+    <string name="aether_log_psiphon_clear_failed">د Psiphon معلومات پاک نه شول</string>
+    <string name="aether_psiphon_clear_blocked">د Psiphon د معلوماتو له پاکولو مخکې د Aether پروفایل اتصال پرې کړئ؛ روان اتصال یې کاروي</string>
+    <string name="aether_psiphon_unavailable">دا نسخه د Psiphon کلاینټ نه لري، نو د Psiphon لرونکی پروفایل نه شي وصلېدای</string>
+    <string name="aether_psiphon_needs_masque">Psiphon → WARP یوازې د MASQUE پروتوکول سره کار کوي</string>
+    <string name="aether_next_port_taken">کله چې Tor یا Psiphon په لاره کې وي، کور د Aether د اورېدو له پورټ وروسته پورټونه هم کاروي، او هېڅ یو یې د اپ د محلي پراکسي پورټ نه شي کېدای؛ په تنظیماتو کې د Aether د اورېدو پورټ بدل کړئ</string>
+    <string name="aether_lab_tor">Tor</string>
+    <string name="aether_lab_tor_bridges">پلونه (Bridges)</string>
+    <string name="aether_lab_tor_bridge_lines">د پل کرښې</string>
+    <string name="aether_hint_tor_bridge_lines">په هره کرښه کې یو، لکه په torrc کې: obfs4 1.2.3.4:443 FINGERPRINT cert=… iat-mode=0</string>
+    <string name="aether_tor_transports_unavailable">دا نسخه pluggable transports نه لري، نو د Tor پلونه نه شي کارېدای؛ Tor یوازې هلته وصلېږي چې بلاک نه وي</string>
+    <string name="aether_tor_needs_masque">Tor → WARP یوازې د MASQUE پروتوکول سره کار کوي</string>
+    <string name="aether_tor_psiphon_conflict">Tor او Psiphon یوازې هغه وخت یوځای کار کوي چې یو یې د تونل دننه او بل یې د هغه شاوخوا وي</string>
+    <string name="aether_tor_bridges_missing">لږ تر لږه د پل یوه کرښه ولیکئ، یا د پلونو بل تنظیم وټاکئ</string>
+    <string name="aether_lab_ech">Encrypted Client Hello</string>
+    <string name="aether_hint_ech">د MASQUE په هینډشېک کې د سرور نوم پټوي؛ د کارېدونکې کیلي پرته، Aether نه وصلېږي</string>
+    <string name="aether_lab_ech_dns">د ECH DNS</string>
+    <string name="aether_lab_ech_domain">د ECH ډومېن</string>
+    <string name="aether_invalid_ech_dns">د ECH DNS باید udp://IP، tcp://IP یا د DNS-over-HTTPS سرور https:// پته وي</string>
+    <string name="aether_invalid_ech_domain">د ECH ډومېن باید د ډومېن نوم وي، لکه cloudflare-ech.com</string>
+    <string name="aether_invalid_masque_sni">د MASQUE SNI باید د ډومېن نوم وي لکه chatgpt.com، د هغوی په کامو سره جلا لیست، یا auto</string>
+    <string name="aether_lab_dns">د تونل دننه DNS</string>
+    <string name="aether_hint_dns">په کامو سره جلا؛ د 1.1.1.1 او 1.0.0.1 لپاره یې خالي پرېږدئ</string>
+    <string name="aether_invalid_dns">د DNS سرورونو پتې ولیکئ لکه 1.1.1.1 یا 10.0.0.1:5353، په کامو سره جلا</string>
+    <string name="aether_lab_exit_loc">د وتو ځای</string>
+    <string name="aether_hint_exit_loc">DE,SE یوازې همدا اجازه ورکوي؛ !IR,RU همدا ردوي؛ خالي هر یو مني</string>
+    <string name="aether_invalid_exit_loc">د هېوادونو دوه توري کوډونه په کامو سره جلا ولیکئ، او د ردولو لپاره یې په پیل کې ! کېږدئ</string>
+    <string name="aether_invalid_nat64">NAT64 کولی شي off، هېوادونه NL، GB، FI او US، یا د IPv6 /96 پریفکسونه واخلي، په کامو سره جلا</string>
+    <string name="aether_lab_tor_relays">د پلونو سرچینې</string>
+    <string name="aether_lab_other_settings">نور تنظیمات</string>
+    <string name="aether_lab_command">د Aether کمانډ</string>
+    <string name="aether_command_custom">په لاس سم شوی: دا کمانډ لکه څنګه چې لیکل شوی چلېږي، او پورتني تنظیمات نه پلي کېږي، پرته د Xray-core له تنظیماتو</string>
+    <string name="aether_action_use_settings">تنظیمات کارول</string>
+    <string name="aether_invalid_command">کمانډ باید د Aether کور لپاره ارګومنټونه ولري، او له --bind وروسته هغه پورټ چې پرې اوري</string>
+    <string name="aether_unsupported_abi">د Aether کور د دې وسیلې لپاره شتون نه لري</string>
+    <string name="aether_core_stopped">د Aether کور له کاره ودرېد</string>
+    <string name="aether_core_stopped_no_ech_key">د Aether کور ودرېد: ECH فعال دی، خو هېڅ کارېدونکې ECH کیلي ونه موندل شوه. د هغې پرته به د سرور نوم ناکوډ شوی لېږل شوی وای.</string>
+    <string name="aether_core_stopped_chain_ended">د Aether تونل دننه Tor یا Psiphon پای ته ورسېد، نو اتصال ودرول شو: %1$s</string>
+    <string name="aether_core_connecting">د Aether کور لا هم وصلېږي</string>
+    <string name="menu_item_import_config_manually_aether">د Aether کانفیګ په لاس زیاتول</string>
+    <string name="aether_action_renew_key">د WARP نوې کیلي ګانې ترلاسه کول…</string>
+    <string name="aether_action_renewing_key">د WARP نوې کیلي ګانې ترلاسه کېږي…</string>
+    <string name="aether_log_title">لاګ</string>
+    <string name="aether_log_empty">د سکن پایلې او د WARP کیلي ګانو حالت دلته ښکاري</string>
+    <string name="aether_log_scan_started">د endpoint لپاره سکن کېږي…</string>
+    <string name="aether_log_scan_found">وموندل شو: %1$s</string>
+    <string name="aether_log_scan_found_hops">بهرنی پړاو %1$s او دننی پړاو %2$s وموندل شول</string>
+    <string name="aether_log_scan_cancelled">سکن لغوه شو</string>
+    <string name="aether_log_key_renewing">د WARP نوې کیلي ګانې ثبتېږي؛ هغه کیلي ګانې چې اوس کارول کېږي تر هغه پاتې کېږي چې ټولې نوې چمتو شي…</string>
+    <string name="aether_log_key_renewed">د WARP نوې کیلي ګانې ځای پر ځای شوې او له راتلونکي اتصال څخه کارول کېږي</string>
+    <string name="aether_log_key_renew_failed">د WARP د نویو کیلي ګانو ثبتول ناکام شول؛ اوسنۍ کیلي ګانې وساتل شوې</string>
+    <string name="aether_log_key_renew_cancelled">د WARP د نویو کیلي ګانو ترلاسه کول لغوه شول</string>
+    <string name="aether_log_masque_key_ready">د MASQUE کیلي: وسیله %1$s، IPv4 %2$s، IPv6 %3$s</string>
+    <string name="aether_log_masque_key_missing">د MASQUE کیلي: تر اوسه نشته؛ په لومړي سکن یا اتصال کې یوه ثبتېږي</string>
+    <string name="aether_log_wireguard_key_ready">د WireGuard کیلي: وسیله %1$s، IPv4 %2$s، IPv6 %3$s</string>
+    <string name="aether_log_wireguard_key_missing">د WireGuard کیلي: تر اوسه نشته؛ په لومړي سکن یا اتصال کې یوه ثبتېږي</string>
+    <string name="aether_log_outer_key_ready">د بهرني پړاو کیلي: وسیله %1$s، IPv4 %2$s، IPv6 %3$s</string>
+    <string name="aether_log_outer_key_missing">د بهرني پړاو کیلي: تر اوسه نشته؛ په لومړي سکن یا اتصال کې یوه ثبتېږي</string>
+    <string name="aether_log_inner_key_ready">د دنني پړاو کیلي: وسیله %1$s، IPv4 %2$s، IPv6 %3$s</string>
+    <string name="aether_log_inner_key_missing">د دنني پړاو کیلي: تر اوسه نشته؛ په لومړي سکن یا اتصال کې یوه ثبتېږي</string>
+    <string name="aether_log_wireguard_inner_key_ready">د دنني پړاو د WireGuard کیلي: وسیله %1$s، IPv4 %2$s، IPv6 %3$s</string>
+    <string name="aether_log_wireguard_inner_key_missing">د دنني پړاو د WireGuard کیلي: تر اوسه نشته؛ په لومړي سکن یا اتصال کې یوه ثبتېږي</string>
+    <string name="aether_log_masque_inner_key_ready">د دنني پړاو د MASQUE کیلي: وسیله %1$s، IPv4 %2$s، IPv6 %3$s</string>
+    <string name="aether_log_masque_inner_key_missing">د دنني پړاو د MASQUE کیلي: تر اوسه نشته؛ په لومړي سکن یا اتصال کې یوه ثبتېږي</string>
+    <string name="aether_log_gool_key_ready">د MASQUE پر سر د WireGuard کیلي: وسیله %1$s، IPv4 %2$s، IPv6 %3$s</string>
+    <string name="aether_log_gool_key_missing">د MASQUE پر سر د WireGuard کیلي: تر اوسه نشته؛ په لومړي سکن یا اتصال کې یوه ثبتېږي</string>
+    <string name="aether_renew_blocked">د دې کیلي ګانو له ترلاسه کولو مخکې د Aether پروفایل اتصال پرې کړئ؛ روان اتصال یې کاروي</string>
+    <string name="aether_action_get_keys">د WARP نوې کیلي ګانې ترلاسه کول</string>
+    <string name="aether_keys_lab_kind">د نویو کیلي ګانو ډول</string>
+    <string name="aether_keys_kind_all">ټولې</string>
+    <string name="aether_keys_lab_enroll_address">د API پته</string>
+    <string name="aether_keys_hint_ech">WARP API ته په غوښتنو کې د سرور نوم پټوي؛ د کارېدونکې ECH کیلي پرته، هېڅ WARP کیلي نه غوښتل کېږي</string>
+    <string name="aether_lab_fingerprint">ګوتې نښه (Fingerprint)</string>
+    <string name="aether_lab_opener">د اتصال پرانیستونکی (Opener)</string>
+    <string name="aether_hint_opener">له هر HTTP/3 هینډشېک مخکې لېږل کېږي، ترڅو هغه شبکه چې نامعلوم UDP جریانونه پرې کوي، دا د یوه زنګ په څېر تېر کړي</string>
+    <string name="aether_keys_invalid_enroll_address">د API پته باید IP پته یا د ډومېن نوم وي، له پورټ سره یا پرته، لکه 188.114.97.6:443 یا [2606:4700::1]:8443</string>
+    <string name="aether_keys_lab_api_sni">د API د سرور نوم (SNI)</string>
+    <string name="aether_keys_lab_api_host">د API هاست</string>
+    <string name="aether_keys_hint_enroll_address">د API د سرور د نوم د پتې لپاره یې خالي پرېږدئ</string>
+    <string name="aether_keys_hint_api_sni">د API هاست لپاره یې خالي پرېږدئ</string>
+    <string name="aether_keys_hint_api_host">د api.devices.cloudflare.com لپاره یې خالي پرېږدئ، او که ځواب ترلاسه نه کړي او د سرور نوم هم خالي وي، بیا api.cloudflareclient.com. Cloudflare هغه د سرور نوم ردوي چې له هاست سره توپیر ولري</string>
+    <string name="aether_keys_invalid_api_sni">د API د سرور نوم باید د ډومېن نوم وي، لکه api.devices.cloudflare.com</string>
+    <string name="aether_keys_invalid_api_host">د API هاست باید د ډومېن نوم وي، لکه api.devices.cloudflare.com</string>
+    <string name="aether_keys_invalid_command">کمانډ باید کیلي ګانې ثبت کړي: --register او وروسته یې all، wg، masque، mim، gool-classic (WARP-in-WARP) یا gool (د MASQUE پر سر WireGuard)</string>
+    <string name="aether_keys_log_empty">د کور خروجي او د WARP کیلي ګانې دلته ښکاري</string>
+    <string name="aether_scan_blocked">له سکن مخکې د Aether پروفایل اتصال پرې کړئ؛ سکن به د روان اتصال په کیلي دوهم تونل پرانیزي</string>
+    <string name="aether_keys_missing">تاسو اړینه WARP کیلي نه لرئ؛ مهرباني وکړئ لومړی یې ترلاسه کړئ</string>
+    <string name="aether_action_save_anyway">بیا هم خوندي کول</string>
+    <string name="aether_action_scan_anyway">بیا هم سکن کول</string>
+    <string name="aether_chain_one_profile">د پراکسي ځنځیر یوازې یو Aether پروفایل لرلی شي</string>
+    <string name="aether_exit_node_name_taken">دلته روټینګ د exit-node په نوم یو پروفایل کاروي، او exit-node د هغه وتونکي نوم دی چې د Aether کور پرې وځي؛ د هغه پروفایل نوم بدل کړئ</string>
+    <string name="aether_chain_hop_missing">هغه پړاو چې د دې پراکسي ځنځیر Aether پروفایل پرې وځي جوړ نه شو، او د Aether کور به له هغه پرته انټرنېټ ته ورسېږي</string>
+    <string name="config_main_outbound_missing">ټاکل شوی پروفایل جوړ نه شو، او ټول ترافیک به له هغه پرته په مستقیم ډول انټرنېټ ته ورسېږي؛ د هغه تنظیمات چک کړئ</string>
+    <string name="config_routing_target_unbuilt">پروفایل \"%1$s\"، چې د روټینګ یوه قاعده ورته ترافیک لېږي، جوړ نه شو؛ سم یې کړئ، یا هغه قاعدې غیرفعالې کړئ چې یې کاروي</string>
+    <string name="config_group_fallback_unbuilt">پروفایل \"%1$s\"، چې د پالیسۍ یوه ډله ورته د بدیل (fallback) په توګه ورګرځي، جوړ نه شو؛ سم یې کړئ، یا د ډلې لپاره بل بدیل وتونکی وټاکئ</string>
+    <string name="aether_config_single_profile">یو کانفیګ یوازې یو Aether پروفایل کارولی شي</string>
+    <string name="aether_config_two_exits">دلته به یو Aether کور مجبور وای چې په دوو لارو ووځي: هماغه تونل یوازې هم کارول کېږي او د پراکسي ځنځیر د یوه پړاو شاته هم، د دوو بېلو پړاوونو شاته، یا د exit-node له دوو بېلو تنظیماتو سره</string>
+    <string name="aether_custom_no_outbound">د کانفیګ هېڅ SOCKS وتونکی %1$s:%2$d ته نه وصلېږي، چېرې چې د Aether کمانډ اوري</string>
+    <string name="aether_custom_exit_node_selected">د دې کانفیګ یو بیلانسر یا observatory هغه وتونکي ټاکي چې ټګونه یې په %1$s پیلېږي، چې exit-node به هم په کې راشي، هغه وتونکی چې د Aether کور پرې وځي؛ هغه ټاکونکی بدل کړئ</string>
+    <string name="aether_custom_invalid_command">aetherCommand باید د Aether کور د کمانډ کرښه وي، د متن په توګه، او له --bind وروسته هغه پته چې پرې اوري: %1$s</string>
+    <string name="title_aether_core">د Aether کور</string>
+    <string name="summary_aether_core">د CluvexStudio WARP کلاینټ، چې د AGPL-3.0 جواز لاندې شامل شوی دی. د سرچینې کوډ د پرانیستلو لپاره ټک وهئ.</string>
+    <string-array name="aether_scan_entries">
+        <item>توربو</item>
+        <item>متوازن</item>
+        <item>دقیق</item>
+        <item>تایید شوی</item>
+        <item>کلک</item>
+    </string-array>
+    <string-array name="aether_psiphon_entries">
+        <item>غیرفعال</item>
+        <item>WARP → Psiphon</item>
+        <item>Psiphon → WARP</item>
+        <item>یوازې Psiphon</item>
+    </string-array>
+    <string name="aether_lab_psiphon_cdn_sets">د سکن لپاره د CDN د څنډې لیستونه</string>
+    <string name="aether_hint_psiphon_cdn_sets">دا ټاکي چې د fronting سکن په Psiphon کې له شاملو څنډې لیستونو څخه کوم یو وازمويي. که هېڅ یو نښه شوی نه وي، ټول ازمویل کېږي؛ ستاسو د خپلو IP پتو تر څنګ، له هغو وروسته ازمویل کېږي</string>
+    <string name="aether_psiphon_cdn_sets_all">په Psiphon کې ټول شامل لیستونه</string>
+    <string-array name="aether_psiphon_cdn_set_entries">
+        <item>Cloudflare</item>
+        <item>Fastly</item>
+        <item>CloudFront</item>
+        <item>Akamai (د Psiphon لیست)</item>
+        <item>Bunny (د Psiphon لیست)</item>
+        <item>Vercel</item>
+        <item>GitHub</item>
+        <item>ټاکل شوې fronting څنډې</item>
+        <item>د Android زاړه بدلونونه</item>
+    </string-array>
+    <string-array name="aether_psiphon_mode_entries">
+        <item>اتوماتيک</item>
+        <item>یوازې د CDN له لارې fronting</item>
+        <item>یوازې مستقیم</item>
+    </string-array>
+    <string-array name="aether_opener_entries">
+        <item>اتوماتيک</item>
+        <item>STUN</item>
+        <item>QUIC v2</item>
+        <item>غیرفعال</item>
+    </string-array>
+    <string-array name="aether_psiphon_tactics_entries">
+        <item>اتوماتيک</item>
+        <item>غیرفعال</item>
+        <item>فعال</item>
+    </string-array>
+    <string-array name="aether_tor_entries">
+        <item>غیرفعال</item>
+        <item>WARP → Tor</item>
+        <item>Tor → WARP</item>
+        <item>یوازې Tor</item>
+    </string-array>
+    <string-array name="aether_tor_bridges_entries">
+        <item>کله چې Tor بلاک وي</item>
+        <item>له پیل څخه</item>
+        <item>هېڅکله</item>
+        <item>زما خپلې د پل کرښې</item>
+    </string-array>
+    <string-array name="aether_tor_relays_entries">
+        <item>bridgedb او عامه ریلې</item>
+        <item>یوازې عامه ریلې</item>
+        <item>یوازې bridgedb</item>
+    </string-array>
+    <string-array name="aether_obfuscation_entries">
+        <item>اتوماتيک</item>
+        <item>غیرفعال</item>
+        <item>سپک</item>
+        <item>فایروال</item>
+        <item>متوازن</item>
+        <item>GFW</item>
+        <item>سخت</item>
+    </string-array>
     <string name="sub_info_open_support">د ملاتړ لینک پرانیستل</string>
     <string name="sub_info_open_page">د ګډون پاڼه پرانیستل</string>
     <string name="sub_info_unlimited">نامحدود</string>
