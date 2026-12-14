@@ -164,8 +164,8 @@ class FieldPresetsTest {
     fun theDialModeFieldsOfferTheGivenDialModesUnderTheirNames() {
         val names = AppResources.stringArray("dial_mode_preset_names")
         val values = AppResources.stringArray("dial_mode_preset_values").map(::readPlain)
-        assertEquals(listOf("oob"), names)
-        assertEquals(listOf("oob.0"), values)
+        assertEquals(listOf("oob.0", "oob.0,0", "ttl.10", "Decoy222.auto.chatgpt.com"), names)
+        assertEquals(listOf("oob.0", "oob.0,0", "ttl.10", "Decoy222.auto.chatgpt.com"), values)
         val listed = FieldPresets(values, Match.EXACT)
         values.forEachIndexed { index, value -> assertEquals(index, listed.indexOf(value)) }
     }

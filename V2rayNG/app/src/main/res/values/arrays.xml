@@ -389,10 +389,16 @@
     <!-- The dialModes the dialMode fields offer, by name, and at the same index the dialMode a pick puts in the field,
          as Xray reads it: as it is written. -->
     <string-array name="dial_mode_preset_names" translatable="false">
-        <item>oob</item>
+        <item>oob.0</item>
+        <item>oob.0,0</item>
+        <item>ttl.10</item>
+        <item>Decoy222.auto.chatgpt.com</item>
     </string-array>
     <string-array name="dial_mode_preset_values" translatable="false">
         <item>oob.0</item>
+        <item>oob.0,0</item>
+        <item>ttl.10</item>
+        <item>Decoy222.auto.chatgpt.com</item>
     </string-array>
 
 </resources>
