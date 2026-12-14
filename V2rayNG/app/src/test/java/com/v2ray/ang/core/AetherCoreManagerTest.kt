@@ -2044,13 +2044,17 @@ class AetherCoreManagerTest {
         val both = AetherCoreManager.buildArguments(via.copy(aetherPsiphon = "chain"), 10819)
         assertEquals("DE", valueAfter(both, "--handshake-via"))
         assertEquals("NL", valueAfter(both, "--psiphon-region"))
+        // Over IPv6 alone as well as over both.
+        val v6 = AetherCoreManager.buildArguments(via.copy(aetherIpVersion = AetherIpVersion.V6.type), 10819)
+        assertEquals("DE", valueAfter(v6, "--handshake-via"))
+        assertEquals("v6", valueAfter(v6, "--ip"))
+        assertEquals("cdn", valueAfter(v6, "--psiphon-mode"))
 
         // Where the core takes none, neither the region nor, without Psiphon, Psiphon's settings reach it.
         val none = listOf(
             via.copy(aetherTransport = AetherTransport.HTTP2.type),
             via.copy(aetherProtocol = AetherProtocol.WIREGUARD.type),
             via.copy(aetherProtocol = AetherProtocol.GOOL.type),
-            via.copy(aetherIpVersion = AetherIpVersion.V6.type),
             via.copy(aetherPsiphon = "reverse"),
             via.copy(aetherTor = "only"),
         )

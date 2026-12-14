@@ -673,10 +673,15 @@ class ServerUiStateTest {
         assertNull(stored.aetherPsiphonRegion)
         assertEquals("DE", ServerUiState.from(stored).aetherHandshakeVia)
 
-        // Over HTTP/2, over IPv6 alone, with WireGuard, or with Tor or Psiphon alone or around the tunnel, the core takes none.
+        // Over IPv6, alone or beside IPv4, the core takes one as over IPv4, and Psiphon's settings stay.
+        for (ip in listOf(AetherIpVersion.V6, AetherIpVersion.DUAL)) {
+            val over = ServerUiState.from(stored).apply { aetherIpVersion = ip.type }
+            assertTrue(over.aetherTakesHandshakeVia, ip.type)
+            assertEquals("cdn", over.toProfileItem(stored).aetherPsiphonMode, ip.type)
+        }
+        // Over HTTP/2, with WireGuard, or with Tor or Psiphon alone or around the tunnel, the core takes none.
         val shapes = listOf<ServerUiState.() -> Unit>(
             { aetherTransport = AetherTransport.HTTP2.type },
-            { aetherIpVersion = AetherIpVersion.V6.type },
             { aetherProtocol = AetherProtocol.WIREGUARD.type },
             { aetherTor = AetherTor.ONLY.type },
             { aetherPsiphon = AetherPsiphon.REVERSE.type },

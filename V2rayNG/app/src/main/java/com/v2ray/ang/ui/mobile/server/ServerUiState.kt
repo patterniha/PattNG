@@ -296,7 +296,6 @@ class ServerUiState(
             AetherTransport.fromString(aetherTransport),
             AetherTor.fromString(aetherTor),
             AetherPsiphon.fromString(aetherPsiphon),
-            AetherIpVersion.fromString(aetherIpVersion),
         )
 
     /**

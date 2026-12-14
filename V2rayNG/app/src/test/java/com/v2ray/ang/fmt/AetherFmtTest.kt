@@ -1359,12 +1359,19 @@ class AetherFmtTest {
         assertEquals("DE", query(link(both))["handshake_via"])
         assertEquals("NL", query(link(both))["region"])
 
+        // Over IPv6 alone it rides along as over IPv4.
+        val v6 = profile { aetherHandshakeVia = "DE"; aetherPsiphonMode = "cdn"; aetherIpVersion = AetherIpVersion.V6.type }
+        assertNull(AetherFmt.normalize(v6))
+        assertEquals("cdn", v6.aetherPsiphonMode)
+        val v6Text = link(v6)
+        assertEquals("DE", query(v6Text)["handshake_via"], v6Text)
+        assertTrue("--handshake-via" in AetherCoreManager.buildArguments(v6, 10819))
+
         // Where the core takes none, the region waits, out of use, and Psiphon's settings go with Psiphon.
         val shapes = listOf<ProfileItem.() -> Unit>(
             { aetherProtocol = AetherProtocol.WIREGUARD.type },
             { aetherProtocol = AetherProtocol.GOOL.type },
             { aetherTransport = AetherTransport.HTTP2.type },
-            { aetherIpVersion = AetherIpVersion.V6.type },
         )
         for (shape in shapes) {
             val idle = profile { aetherHandshakeVia = "DE"; aetherPsiphonMode = "cdn"; shape() }
