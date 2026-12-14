@@ -300,7 +300,7 @@ object AngConfigManager {
      * Commits parsed profiles before removing the profiles they replace.
      *
      * @param configs The parsed profiles to save.
-     * @param subid The subscription ID.
+     * @param subid The subscription ID; blank for an import of no subscription, which replaces nothing.
      * @param append Whether to append to the existing server list.
      */
     private fun commitProfiles(
@@ -321,7 +321,8 @@ object AngConfigManager {
             profiles = keyToProfile,
             rawConfigs = rawConfigs,
             subscriptionId = subid,
-            append = append,
+            // PattNG: a blank subid stores into the default group, whose profiles the user added by hand.
+            append = append || subid.isBlank(),
         )
     }
 
