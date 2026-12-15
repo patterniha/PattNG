@@ -138,4 +138,13 @@ class PsiphonServerListTest {
         source.delete()
         assertNull(PsiphonServerList.entriesFile(assets, work, keyText))
     }
+
+    @Test
+    fun theEntriesAreUnpackedIntoAWorkFolderNoCoreHasMadeYet() {
+        // On a fresh install the Aether editor reads the list before any core has made the folder.
+        val assets = newFolder("assets")
+        File(assets, AppConfig.PSIPHON_SERVERS_DAT).writeBytes(pack())
+        val work = File(folder, "aether")
+        assertEquals(entries, PsiphonServerList.entriesFile(assets, work, keyText)?.readText())
+    }
 }

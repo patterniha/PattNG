@@ -58,6 +58,8 @@ object PsiphonServerList {
         if (entries.isFile && mark.isFile && runCatching { mark.readText() }.getOrNull() == stamp) return entries
         return try {
             val text = unpack(source.readBytes(), signingKey)
+            // On a fresh install the editor gets here before any core has made the folder.
+            workDir.mkdirs()
             // The daemon and the editor may both unpack a new list; each writes under a name of its own.
             val fresh = File(workDir, "$ENTRIES_FILE.${System.nanoTime()}.new")
             fresh.writeText(text)
