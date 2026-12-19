@@ -10,31 +10,47 @@ import androidx.compose.runtime.remember
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainActivity
 import com.v2ray.ang.ui.mobile.main.component.MainDestination
+import com.v2ray.ang.ui.tv.about.TvAboutActivity
 import com.v2ray.ang.ui.tv.assets.TvUserAssetActivity
+import com.v2ray.ang.ui.tv.backup.TvBackupActivity
+import com.v2ray.ang.ui.tv.logcat.TvLogcatActivity
 import com.v2ray.ang.ui.tv.perappproxy.TvPerAppProxyActivity
 import com.v2ray.ang.ui.tv.settings.TvSettingsActivity
 import com.v2ray.ang.ui.tv.subscription.TvSubSettingActivity
+import com.v2ray.ang.ui.tv.updates.TvCheckUpdateActivity
 import com.v2ray.ang.vm.MainViewModel
 import com.v2ray.ang.ui.tv.routing.TvRoutingSettingActivity
+import com.v2ray.ang.ui.tv.scanner.TvQrScanContract
 import kotlin.math.roundToInt
 
-/** Owns only the TV presentation; activity results and actions are shared with the phone. */
+/** Owns the TV presentation and destinations; import behavior is shared with the phone. */
 class TvMainActivity : MainActivity() {
+    private val qrScanner = registerForActivityResult(TvQrScanContract()) { text ->
+        if (text != null) mainViewModel.onAction(MainAction.ImportBatchConfig(text))
+    }
+
     @OptIn(ExperimentalFoundationApi::class)
     @Composable
     override fun MainContent(mainViewModel: MainViewModel, onAction: (MainAction) -> Unit, onNavigate: (MainDestination) -> Unit) {
         val platform = LocalBringIntoViewSpec.current
         val scrollSpec = remember(platform) { PixelAlignedBringIntoViewSpec(platform) }
         CompositionLocalProvider(LocalBringIntoViewSpec provides scrollSpec) {
-            TvMainScreen(mainViewModel, onAction) { destination ->
-                when (destination) {
-                    MainDestination.PerAppProxy -> startActivity(Intent(this, TvPerAppProxyActivity::class.java))
-                    MainDestination.Routing -> startActivity(Intent(this, TvRoutingSettingActivity::class.java))
-                    MainDestination.Settings -> startActivity(Intent(this, TvSettingsActivity::class.java))
-                    MainDestination.Subscriptions -> startActivity(Intent(this, TvSubSettingActivity::class.java))
-                    MainDestination.UserAssets -> startActivity(Intent(this, TvUserAssetActivity::class.java))
-                    else -> onNavigate(destination)
+            TvMainScreen(mainViewModel, { action ->
+                if (action == MainAction.ImportQRcode) qrScanner.launch(Unit) else onAction(action)
+            }) { destination ->
+                val activityClass = when (destination) {
+                    MainDestination.BackupRestore -> TvBackupActivity::class.java
+                    MainDestination.Logcat -> TvLogcatActivity::class.java
+                    MainDestination.PerAppProxy -> TvPerAppProxyActivity::class.java
+                    MainDestination.Routing -> TvRoutingSettingActivity::class.java
+                    MainDestination.About -> TvAboutActivity::class.java
+                    MainDestination.Settings -> TvSettingsActivity::class.java
+                    MainDestination.Subscriptions -> TvSubSettingActivity::class.java
+                    MainDestination.UserAssets -> TvUserAssetActivity::class.java
+                    MainDestination.CheckUpdate -> TvCheckUpdateActivity::class.java
+                    else -> return@TvMainScreen onNavigate(destination)
                 }
+                settingsActivityLauncher.launch(Intent(this, activityClass))
             }
         }
     }

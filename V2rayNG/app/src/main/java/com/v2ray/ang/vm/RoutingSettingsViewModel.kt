@@ -15,9 +15,11 @@ import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -73,11 +75,11 @@ class RoutingSettingsViewModel(
     /**
      * Shows [item] in place of the rule of its id and stores it so. PattNG: by the id, as a position the screen took from
      * the list it showed may have moved by now; not while the rules are read anew, which would show what was read in its
-     * place; stored even when the screen closes right after.
+     * place, nor while an import runs; stored even when the screen closes right after.
      */
     fun update(item: RulesetItem) {
         val index = rulesets.indexOfFirst { it.id == item.id }
-        if (isReloading || index < 0) return
+        if (isLoading.value || isReloading || index < 0) return
         rulesets[index] = item
         _rulesetsFlow.value = rulesets.toList()
         store { source.updateRule(item) }
@@ -86,10 +88,10 @@ class RoutingSettingsViewModel(
     /**
      * Shows the rule of [fromId] where the rule of [toId] stands and stores it there, by their ids as well, so that a
      * change another made to the stored list meanwhile, as an import, is not written over. PattNG: not while the rules
-     * are read anew; stored even when the screen closes right after.
+     * are read anew, nor while an import runs; stored even when the screen closes right after.
      */
     fun move(fromId: String, toId: String) {
-        if (isReloading || !rulesets.moveItem(rulesets.indexOfFirst { it.id == fromId }, rulesets.indexOfFirst { it.id == toId })) return
+        if (isLoading.value || isReloading || !rulesets.moveItem(rulesets.indexOfFirst { it.id == fromId }, rulesets.indexOfFirst { it.id == toId })) return
         _rulesetsFlow.value = rulesets.toList()
         store { source.moveRule(fromId, toId) }
     }
@@ -118,11 +120,11 @@ class RoutingSettingsViewModel(
 
     /**
      * PattNG: takes the rule of [id] off the list shown and off the stored list, by its id, as [update] stores a rule; not
-     * while the rules are read anew; stored even when the screen closes right after.
+     * while the rules are read anew, nor while an import runs; stored even when the screen closes right after.
      */
     internal fun removeRule(id: String) {
         val index = rulesets.indexOfFirst { it.id == id }
-        if (isReloading || index < 0) return
+        if (isLoading.value || isReloading || index < 0) return
         rulesets.removeAt(index)
         _rulesetsFlow.value = rulesets.toList()
         store { source.removeRule(id) }
@@ -157,14 +159,15 @@ class RoutingSettingsViewModel(
     }
 
     fun importPredefined(type: RoutingType) {
+        if (isLoading.value) return
         launchLoading {
             try {
-                val stored = withContext(Dispatchers.IO) {
+                val saved = withContext(Dispatchers.IO) {
                     SettingsManager.resetRoutingRulesetsFromPresets(app, type)
                 }
-                reload()
-                // PattNG: a preset the storage refused is told.
-                if (stored) toastSuccess(R.string.toast_success) else toastError(R.string.toast_failure)
+                finishImport(saved)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "Failed to import predefined ruleset", e)
                 toastError(R.string.toast_failure)
@@ -196,6 +199,7 @@ class RoutingSettingsViewModel(
     }
 
     fun importRulesets(content: String?) {
+        if (isLoading.value) return
         launchLoading {
             if (content.isNullOrBlank()) {
                 toastError(R.string.toast_failure)
@@ -207,6 +211,7 @@ class RoutingSettingsViewModel(
                 if (URLUtil.isNetworkUrl(realContent)) {
                     val fetched = HttpUtil.getUrlContent(UrlContentRequest(url = realContent, timeout = 10000))
                     if (fetched.isNullOrEmpty()) {
+                        ensureActive()
                         val proxyUsername = SettingsManager.getSocksUsername()
                         val proxyPassword = SettingsManager.getSocksPassword()
                         val httpPort = SettingsManager.getHttpPort()
@@ -224,16 +229,25 @@ class RoutingSettingsViewModel(
                     }
                 }
 
+                // A blocking download can finish after the user leaves Routing Settings.
+                ensureActive()
                 SettingsManager.resetRoutingRulesets(realContent)
             }
 
-            if (result) {
-                reload()
-                toastSuccess(R.string.toast_success)
-            } else {
-                toastError(R.string.toast_failure)
-            }
+            finishImport(result)
         }
+    }
+
+    private suspend fun finishImport(saved: List<RulesetItem>?) {
+        if (saved == null) {
+            toastError(R.string.toast_failure)
+            return
+        }
+        // PattNG: read anew, off the main thread, once what the list asked to store before is stored, see [reload], and
+        // shown as loading until the rules read are shown, as [reloadInBackground] does.
+        reload()
+        while (isReloading) reloadJob?.join()
+        toastSuccess(R.string.toast_success)
     }
 
     private companion object {

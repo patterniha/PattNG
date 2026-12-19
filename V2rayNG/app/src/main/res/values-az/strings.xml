@@ -181,6 +181,10 @@
     <string name="menu_item_add_file">Fayllar əlavə et</string>
     <string name="menu_item_add_url">URL əlavə et</string>
     <string name="menu_item_scan_qrcode">QR kodu skanla</string>
+    <string name="action_start_scan">Skaneri başlat</string>
+    <string name="action_stop_scan">Skaneri dayandır</string>
+    <string name="action_torch">Fənər</string>
+    <string name="action_select_image">Şəkil seç</string>
     <string name="title_url" translatable="false">URL</string>
     <string name="menu_item_download_file">Faylları endir</string>
     <string name="title_user_asset_add_url">Resurs URL-i əlavə et</string>
@@ -368,6 +372,7 @@
     <string name="title_logcat" translatable="false">Logcat</string>
     <string name="logcat_copy">Kopyala</string>
     <string name="logcat_clear">Təmizlə</string>
+    <string name="logcat_update">Yenilə</string>
     <string name="logcat_share">Jurnalı paylaş</string>
     <string name="title_service_restart">Xidməti yenidən başlat</string>
     <string name="title_del_all_config">Konfiqurasiyaları sil</string>

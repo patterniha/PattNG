@@ -175,6 +175,23 @@ class RoutingSettingsViewModelTest {
     }
 
     @Test
+    fun nothingIsChangedWhileAnImportRuns() {
+        val viewModel = viewModel()
+        viewModel.reload()
+        // As while an import runs, which stores the rules it brings, and the list then reads them anew.
+        viewModel.setLoading(true)
+
+        viewModel.update(a.copy(enabled = false))
+        viewModel.move("a", "b")
+        viewModel.setRuleEnabled("b", false)
+        viewModel.moveRule("a", 1)
+        viewModel.removeRule("b")
+
+        assertEquals(listOf(a, b), viewModel.rulesetsFlow.value)
+        assertTrue(source.started.isEmpty())
+    }
+
+    @Test
     fun writesAreDoneOneAtATimeInTheOrderAskedFor() {
         val viewModel = viewModel()
         viewModel.reload()

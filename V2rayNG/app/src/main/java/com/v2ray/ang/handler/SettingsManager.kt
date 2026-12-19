@@ -79,45 +79,46 @@ object SettingsManager {
      * Reset routing rulesets from presets.
      * @param context The application context.
      * @param type The routing preset type.
+     * @return The saved rules, including locked entries, or null on failure.
      */
-    fun resetRoutingRulesetsFromPresets(context: Context, type: RoutingType): Boolean {
-        val rulesetList = getPresetRoutingRulesets(context, type) ?: return false
+    fun resetRoutingRulesetsFromPresets(context: Context, type: RoutingType): List<RulesetItem>? {
+        val rulesetList = getPresetRoutingRulesets(context, type) ?: return null
         return resetRoutingRulesetsCommon(rulesetList)
     }
 
     /**
      * Reset routing rulesets.
      * @param content The content of the rulesets.
-     * @return True if successful, false otherwise.
+     * @return The saved rules, including locked entries, or null on failure.
      */
-    fun resetRoutingRulesets(content: String?): Boolean {
+    fun resetRoutingRulesets(content: String?): List<RulesetItem>? {
         if (content.isNullOrEmpty()) {
-            return false
+            return null
         }
 
         try {
             val rulesetList = JsonUtil.fromJsonSafe(content, Array<RulesetItem>::class.java)?.toMutableList()
             if (rulesetList.isNullOrEmpty()) {
-                return false
+                return null
             }
 
             return resetRoutingRulesetsCommon(rulesetList)
         } catch (e: Exception) {
             LogUtil.e(ANG_PACKAGE, "Failed to reset routing rulesets", e)
-            return false
+            return null
         }
     }
 
     /**
      * Common method to reset routing rulesets.
      * @param rulesetList The list of rulesets.
-     * @return PattNG: whether the storage took them; a refusal is logged.
+     * @return PattNG: the rulesets the storage took, or null when it refused them, which is logged.
      */
-    private fun resetRoutingRulesetsCommon(rulesetList: MutableList<RulesetItem>): Boolean {
+    private fun resetRoutingRulesetsCommon(rulesetList: MutableList<RulesetItem>): List<RulesetItem>? {
         val stored = changeRoutingRulesets {
-            MmkvManager.encodeRoutingRulesets(rulesetsAfterImport(MmkvManager.decodeRoutingRulesets(), rulesetList))
+            rulesetsAfterImport(MmkvManager.decodeRoutingRulesets(), rulesetList).takeIf { MmkvManager.encodeRoutingRulesets(it) }
         }
-        if (!stored) LogUtil.e(AppConfig.TAG, "SettingsManager: the storage refused the imported routing rulesets")
+        if (stored == null) LogUtil.e(AppConfig.TAG, "SettingsManager: the storage refused the imported routing rulesets")
         return stored
     }
 
@@ -250,14 +251,14 @@ object SettingsManager {
         if (config.configType == EConfigType.CUSTOM) {
             val raw = MmkvManager.decodeServerRaw(guid) ?: return false
             val v2rayConfig = JsonUtil.fromJsonSafe(raw, V2rayConfig::class.java)
-            val exist = v2rayConfig?.routing?.rules?.filter { it.outboundTag == TAG_DIRECT }?.any {
+            val exist = v2rayConfig?.routing?.rules?.filter { it.process.isNullOrEmpty() && it.outboundTag == TAG_DIRECT }?.any {
                 it.domain?.contains(GEOSITE_PRIVATE) == true || it.ip?.contains(GEOIP_PRIVATE) == true
             }
             return exist == true
         }
 
         val rulesetItems = MmkvManager.decodeRoutingRulesets()
-        val exist = rulesetItems?.filter { it.enabled && it.outboundTag == TAG_DIRECT }?.any {
+        val exist = rulesetItems?.filter { it.appliesToAllApps && it.outboundTag == TAG_DIRECT }?.any {
             it.domain?.contains(GEOSITE_PRIVATE) == true || it.ip?.contains(GEOIP_PRIVATE) == true
         }
         return exist == true

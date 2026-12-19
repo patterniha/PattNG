@@ -181,6 +181,10 @@
     <string name="menu_item_add_file">Thêm tệp</string>
     <string name="menu_item_add_url">Thêm URL</string>
     <string name="menu_item_scan_qrcode">Quét mã QR</string>
+    <string name="action_start_scan">Bắt đầu quét</string>
+    <string name="action_stop_scan">Dừng quét</string>
+    <string name="action_torch">Đèn pin</string>
+    <string name="action_select_image">Chọn hình ảnh</string>
     <string name="title_url" translatable="false">URL</string>
     <string name="menu_item_download_file">Tải xuống tệp tin</string>
     <string name="title_user_asset_add_url">Thêm URL tài nguyên</string>
@@ -367,6 +371,7 @@
     <string name="title_logcat" translatable="false">Logcat</string>
     <string name="logcat_copy">Sao chép</string>
     <string name="logcat_clear">Xoá</string>
+    <string name="logcat_update">Cập nhật</string>
     <string name="logcat_share">Chia sẻ nhật ký</string>
     <string name="title_service_restart">Khởi động lại dịch vụ lõi</string>
     <string name="title_del_all_config">Xoá tất cả cấu hình</string>

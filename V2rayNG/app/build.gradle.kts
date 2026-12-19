@@ -23,8 +23,8 @@ android {
         applicationId = "com.patterniha.pattng"
         minSdk = 29
         targetSdk = 37
-        versionCode = 766
-        versionName = providers.gradleProperty("pattngVersion").orNull?.takeIf { it.isNotBlank() } ?: "2.4.6"
+        versionCode = 767
+        versionName = providers.gradleProperty("pattngVersion").orNull?.takeIf { it.isNotBlank() } ?: "2.4.7"
 
         val abiFilterList = providers.gradleProperty("ABI_FILTERS").orNull?.split(';')
         splits {

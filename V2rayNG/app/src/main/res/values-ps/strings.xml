@@ -167,6 +167,10 @@
     <string name="menu_item_add_file">فایلونه زیاتول</string>
     <string name="menu_item_add_url">URL زیاتول</string>
     <string name="menu_item_scan_qrcode">QR کوډ سکن کول</string>
+    <string name="action_start_scan">سکین پیلول</string>
+    <string name="action_stop_scan">سکین درول</string>
+    <string name="action_torch">ټارچ</string>
+    <string name="action_select_image">انځور ټاکل</string>
     <string name="menu_item_download_file">فایلونه ښکته کول</string>
     <string name="title_user_asset_add_url">د منبع URL زیاتول</string>
     <string name="msg_file_not_found">فایل ونه موندل شو</string>
@@ -308,6 +312,7 @@
     <string name="summary_root_lan_sharing">د Wi-Fi هاټ سپاټ او د USB له لارې تړل شوو وسیلو ترافیک د VPN له لارې تېروي.</string>
     <string name="logcat_copy">کاپي کول</string>
     <string name="logcat_clear">پاکول</string>
+    <string name="logcat_update">تازه کول</string>
     <string name="logcat_share">لاګ شریکول</string>
     <string name="title_service_restart">خدمت بیا پیلول</string>
     <string name="title_del_all_config">کانفیګونه ړنګول</string>

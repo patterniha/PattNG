@@ -1,5 +1,6 @@
 package com.v2ray.ang.ui.server
 
+import androidx.compose.runtime.saveable.SaverScope
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.AetherFingerprint
@@ -576,52 +577,6 @@ class ServerUiStateTest {
     }
 
     @Test
-    fun theHysteria2ObfsShownIsTheOneTheOutboundUses() {
-        // PattNG: packet sizes make a profile gecko (ProfileItem.isGeckoObfs), so the screen shows gecko for them.
-        fun shown(fields: ProfileItem.() -> Unit) =
-            ServerUiState.from(ProfileItem.create(EConfigType.HYSTERIA2).apply(fields)).shownHysteria2Obfs
-
-        assertEquals("none", shown { })
-        assertEquals("salamander", shown { obfsPassword = "secret" })
-        assertEquals("salamander", shown { obfs = "salamander"; obfsPassword = "secret" })
-        assertEquals("gecko", shown { obfs = "gecko"; obfsPassword = "secret" })
-        assertEquals("gecko", shown { obfs = "salamander"; obfsPassword = "secret"; minPacketSize = "600" })
-        assertEquals("gecko", shown { obfsPassword = "secret"; maxPacketSize = "1300" })
-        assertEquals("none", shown { obfs = "none"; obfsPassword = "secret" })
-    }
-
-    @Test
-    fun anotherHysteria2ObfsDropsWhatWouldKeepTheOldOne() {
-        // PattNG: as a gecko link is imported, with its default packet sizes.
-        val profile = ProfileItem.create(EConfigType.HYSTERIA2).apply {
-            obfs = "gecko"
-            obfsPassword = "secret"
-            minPacketSize = "512"
-            maxPacketSize = "1200"
-        }
-        val state = ServerUiState.from(profile)
-
-        state.chooseHysteria2Obfs("salamander")
-        assertEquals("salamander", state.shownHysteria2Obfs)
-        val salamander = state.toProfileItem(profile)
-        assertEquals("salamander", salamander.obfs)
-        assertEquals("secret", salamander.obfsPassword)
-        assertFalse(salamander.isGeckoObfs())
-
-        state.chooseHysteria2Obfs("gecko")
-        assertEquals("gecko", state.shownHysteria2Obfs)
-        assertTrue(state.toProfileItem(profile).isGeckoObfs())
-
-        state.chooseHysteria2Obfs("none")
-        assertEquals("none", state.shownHysteria2Obfs)
-        val none = state.toProfileItem(profile)
-        assertNull(none.obfs)
-        assertEquals("", none.obfsPassword)
-        assertNull(none.minPacketSize)
-        assertNull(none.maxPacketSize)
-    }
-
-    @Test
     fun theOpenerTheTacticsAndNat64AreStoredOnlyWhenSet() {
         val profile = ProfileItem.create(EConfigType.AETHER)
         val state = ServerUiState.from(profile)
@@ -697,5 +652,55 @@ class ServerUiStateTest {
         // A region that is no region brings no Psiphon either.
         val blank = ServerUiState.from(profile).apply { aetherHandshakeVia = " " }
         assertFalse(blank.aetherUsesPsiphon)
+    }
+
+    @Test
+    fun aRotationKeepsPsiphonAndTorOptionsSwitchedOffAndAnUnfinishedTcpUserTimeout() {
+        // PattNG: as the draft keeps upstream's fields hidden for the moment, see ServerUiState.Saver.
+        val profile = ProfileItem.create(EConfigType.AETHER)
+        val state = ServerUiState.from(profile).apply {
+            aetherPsiphon = AetherPsiphon.CHAIN.type
+            aetherPsiphonMode = "cdn"
+            aetherPsiphonTactics = "on"
+            aetherPsiphonCdnIps = "104.16.0.0/13"
+            aetherPsiphonCdnSni = "x.com"
+            aetherPsiphonCdnSets = AetherPsiphonCdnSet.entries.first().type
+            aetherPsiphonRegion = "DE"
+            aetherPsiphonBundledList = false
+            aetherTor = AetherTor.CHAIN.type
+            aetherTorBridges = "own"
+            aetherTorBridgeLines = "obfs4 192.0.2.1:443 cert=x"
+            aetherTorRelays = "only"
+            tcpUserTimeout = "12a"
+            // Switched off for the moment: a save stores none of their options.
+            aetherPsiphon = AetherPsiphon.OFF.type
+            aetherTor = AetherTor.OFF.type
+        }
+        assertFalse(state.aetherUsesPsiphon)
+
+        val saved = with(ServerUiState.Saver) { SaverScope { true }.save(state) }
+        val restored = requireNotNull(ServerUiState.Saver.restore(requireNotNull(saved)))
+
+        assertEquals("cdn", restored.aetherPsiphonMode)
+        assertEquals("on", restored.aetherPsiphonTactics)
+        assertEquals("104.16.0.0/13", restored.aetherPsiphonCdnIps)
+        assertEquals("x.com", restored.aetherPsiphonCdnSni)
+        assertEquals(AetherPsiphonCdnSet.entries.first().type, restored.aetherPsiphonCdnSets)
+        assertEquals("DE", restored.aetherPsiphonRegion)
+        assertFalse(restored.aetherPsiphonBundledList)
+        assertEquals("own", restored.aetherTorBridges)
+        assertEquals("obfs4 192.0.2.1:443 cert=x", restored.aetherTorBridgeLines)
+        assertEquals("only", restored.aetherTorRelays)
+        assertEquals("12a", restored.tcpUserTimeout)
+        assertEquals(AetherPsiphon.OFF.type, restored.aetherPsiphon)
+        assertEquals(AetherTor.OFF.type, restored.aetherTor)
+        // What a save writes is unchanged.
+        val stored = restored.toProfileItem(profile)
+        assertNull(stored.aetherPsiphonMode)
+        assertNull(stored.aetherPsiphonRegion)
+        assertNull(stored.aetherPsiphonBundledList)
+        assertNull(stored.aetherTorBridges)
+        assertNull(stored.aetherTorBridgeLines)
+        assertNull(stored.tcpUserTimeout)
     }
 }

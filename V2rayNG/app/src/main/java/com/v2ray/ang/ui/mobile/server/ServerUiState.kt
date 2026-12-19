@@ -2,7 +2,7 @@ package com.v2ray.ang.ui.mobile.server
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import com.v2ray.ang.AppConfig.AETHER_ECH_DNS
 import com.v2ray.ang.AppConfig.AETHER_ECH_DOMAIN
@@ -324,31 +324,6 @@ class ServerUiState(
     val shownTargetStrategy: String
         get() = targetStrategy.ifBlank { defaultTargetStrategy }
 
-    /**
-     * PattNG: the Hysteria2 obfs the screen shows, by the rule the outbound and the link go by
-     * (ProfileItem.isGeckoObfs): packet sizes make it gecko, whatever obfs names.
-     */
-    val shownHysteria2Obfs: String
-        get() = when {
-            obfs.equals("none", ignoreCase = true) -> "none"
-            obfs.equals("gecko", ignoreCase = true) || minPacketSize.isNotBlank() || maxPacketSize.isNotBlank() -> "gecko"
-            obfs.equals("salamander", ignoreCase = true) || obfsPassword.isNotBlank() -> "salamander"
-            else -> "none"
-        }
-
-    /**
-     * PattNG: picks the Hysteria2 obfs. Any pick but gecko drops gecko's packet sizes, which would keep the profile
-     * gecko (see [shownHysteria2Obfs]); none drops the password too.
-     */
-    fun chooseHysteria2Obfs(type: String) {
-        obfs = if (type == "none") "" else type
-        if (type != "gecko") {
-            minPacketSize = ""
-            maxPacketSize = ""
-        }
-        if (type == "none") obfsPassword = ""
-    }
-
     var isRemarksError by mutableStateOf(false)
     var isAddressError by mutableStateOf(false)
     var isPortError by mutableStateOf(false)
@@ -500,6 +475,28 @@ class ServerUiState(
         return built.copy(targetStrategy = targetStrategy.takeUnless { it.isBlank() || it == CoreOutboundBuilder.defaultTargetStrategy(built) })
     }
 
+    // Preserve temporarily hidden fields without changing what a permanent save writes.
+    // PattNG: the command kept as typed, trimmed, see toProfileItem: weighing it would read the listen port of the settings.
+    private fun draftSnapshot() = toProfileItem(ProfileItem.create(configType), keepCommand = true).also { draft ->
+        if (draft.publicKey == null) draft.publicKey = publicKeyReality
+        draft.xhttpExtra = xhttpExtra
+        draft.xdriveService = xdriveService
+        draft.xdriveSecrets = xdriveSecrets
+        draft.xdriveExtra = xdriveExtra
+        draft.browserDialerMode = browserDialerMode
+        // PattNG: Psiphon's and Tor's options, which a profile stores only while it uses them.
+        draft.aetherPsiphonMode = aetherPsiphonMode
+        draft.aetherPsiphonTactics = aetherPsiphonTactics
+        draft.aetherPsiphonCdnIps = aetherPsiphonCdnIps
+        draft.aetherPsiphonCdnSni = aetherPsiphonCdnSni
+        draft.aetherPsiphonCdnSets = aetherPsiphonCdnSets
+        draft.aetherPsiphonRegion = aetherPsiphonRegion
+        draft.aetherPsiphonBundledList = aetherPsiphonBundledList
+        draft.aetherTorBridges = aetherTorBridges
+        draft.aetherTorBridgeLines = aetherTorBridgeLines
+        draft.aetherTorRelays = aetherTorRelays
+    }
+
     companion object {
         fun fromProfileItem(
             initialConfig: ProfileItem
@@ -610,12 +607,18 @@ class ServerUiState(
             initialConfig: ProfileItem
         ): ServerUiState = fromProfileItem(initialConfig)
 
-        val Saver: Saver<ServerUiState, String> = Saver(
-            // PattNG: kept as typed, trimmed, see toProfileItem: weighing it would read the listen port of the settings.
-            save = { JsonUtil.toJson(it.toProfileItem(ProfileItem.create(it.configType), keepCommand = true)) },
-            restore = { saved ->
-                JsonUtil.fromJsonSafe(saved, ProfileItem::class.java)?.let {
-                    fromProfileItem(it)
+        // ProfileItem stores these three text inputs as integers, losing empty or unfinished values.
+        // PattNG: and the TCP user timeout, see TcpUserTimeoutRule.parse.
+        val Saver = listSaver<ServerUiState, String>(
+            save = { listOf(JsonUtil.toJson(it.draftSnapshot()), it.mtu, it.kcpMtu, it.kcpTti, it.tcpUserTimeout) },
+            restore = { (json, mtuText, kcpMtuText, kcpTtiText, tcpUserTimeoutText) ->
+                JsonUtil.fromJsonSafe(json, ProfileItem::class.java)?.let { profile ->
+                    fromProfileItem(profile).apply {
+                        mtu = mtuText
+                        kcpMtu = kcpMtuText
+                        kcpTti = kcpTtiText
+                        tcpUserTimeout = tcpUserTimeoutText
+                    }
                 }
             }
         )

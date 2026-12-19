@@ -73,13 +73,25 @@ class ServerHysteria2Activity : BaseServerActivity() {
             isError = state.isPasswordError
         )
         val obfsOptions = listOf("none", "salamander", "gecko")
-        // PattNG: shown and picked by the rule the outbound goes by, see ServerUiState.shownHysteria2Obfs.
-        val selectedObfs = state.shownHysteria2Obfs
+        val selectedObfs = when {
+            state.obfs.equals("none", ignoreCase = true) -> "none"
+            state.obfs.equals("gecko", ignoreCase = true) -> "gecko"
+            state.minPacketSize.isNotBlank() || state.maxPacketSize.isNotBlank() -> "gecko"
+            state.obfs.equals("salamander", ignoreCase = true) || state.obfsPassword.isNotBlank() -> "salamander"
+            else -> "none"
+        }
         FormDropdownField(
             label = stringResource(R.string.server_obfs_type),
             value = selectedObfs,
             options = obfsOptions,
-            onValueChange = { state.chooseHysteria2Obfs(it) }
+            onValueChange = {
+                state.obfs = if (it == "none") "" else it
+                if (it == "none") state.obfsPassword = ""
+                if (it != "gecko") {
+                    state.minPacketSize = ""
+                    state.maxPacketSize = ""
+                }
+            }
         )
         if (selectedObfs != "none") {
             FormTextField(
