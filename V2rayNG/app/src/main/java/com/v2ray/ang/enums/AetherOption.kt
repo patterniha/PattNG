@@ -337,9 +337,10 @@ enum class AetherFingerprint(
      *
      * Its signature algorithms after a GREASE value, which BoringSSL sends only when told to: ML-DSA-44, -65 and -87,
      * then its eight. Its extensions, all of which BoringSSL sends as Chrome does, Chrome's BoringSSL being the same:
-     * brotli certificate compression; ALPS for HTTP/2 under the new codepoint; a GREASE ECH, where its capture went with
-     * Cloudflare's ECH key; its 28 trust anchors; 6000 bytes of padding asked of the server; OCSP, signed certificate
-     * timestamps and a session ticket; and a new order on each handshake, as Chrome's since its version 110.
+     * brotli certificate compression; ALPS for HTTP/2 under the new codepoint; a GREASE ECH; its 28 trust anchors;
+     * OCSP, signed certificate timestamps and a session ticket; and a new order on each handshake, as Chrome's since
+     * its version 110. No padding asked of the server: Chrome asks for it only in an experiment that is off by
+     * default, which its ClientHello of October 2026 was in, for 6000 bytes, and those of December 2026 are not.
      */
     CHROME(
         "chrome",
@@ -351,7 +352,6 @@ enum class AetherFingerprint(
         certCompression = "brotli",
         alps = "new",
         trustAnchors = CHROME_TRUST_ANCHORS,
-        serverPadding = 6000,
         echGrease = true,
     ),
 

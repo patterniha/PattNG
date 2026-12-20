@@ -228,9 +228,10 @@ class AetherKeysTest {
 
     @Test
     fun eachFingerprintSendsTheExtensionsOfItsCapturedClientHelloThatBoringSslCanSend() {
-        // The types of the extensions of the ClientHellos captured in October 2026, in their order.
+        // The types of the extensions of the ClientHellos captured in October 2026, in their order. Chrome's come
+        // from its ClientHello of December 2026, which asks no padding of the server (October's asked for 6000 bytes).
         val captured = mapOf(
-            AetherFingerprint.CHROME to "aaaa0000000aca34002d001700330005000b0012000dfe0d12e0002bff0144cd00230010001bcaca",
+            AetherFingerprint.CHROME to "aaaa0023002d000a0005ff01000000170012001b0033000bca34fe0d001044cd000d002b6a6a",
             AetherFingerprint.CHROME_120 to "eaea00230010002b0000000b000a000dfe0d001b00124469ff010017002d003300053a3a",
             AetherFingerprint.FIREFOX to "00000017ff01000a000b00100005002200120033002b000d001c001bfe0d",
             AetherFingerprint.SEMI_PYTHON to "ff010000000b000a0023001000160017000d002b002d0033",
@@ -246,8 +247,8 @@ class AetherKeysTest {
             assertEquals(0x0012 in sent, fingerprint.sct, name)
             assertEquals(0x0023 in sent, fingerprint.sessionTicket, name)
             assertEquals(0x001b in sent, fingerprint.certCompression != null, name)
-            // An ECH where there is no key to offer is a GREASE one; Chrome's and Firefox's captures went with
-            // Cloudflare's key, Chrome 120's with a GREASE one.
+            // An ECH where there is no key to offer is a GREASE one; Firefox's capture went with Cloudflare's key,
+            // Chrome's and Chrome 120's with a GREASE one.
             assertEquals(0xfe0d in sent, fingerprint.echGrease, name)
             assertEquals(0xca34 in sent, fingerprint.trustAnchors != null, name)
             assertEquals(0x12e0 in sent, fingerprint.serverPadding != null, name)
@@ -259,7 +260,7 @@ class AetherKeysTest {
             assertEquals(alps, fingerprint.alps, name)
         }
 
-        // What they carry: compress_certificate, trust_anchors after the two bytes of its length, server_padding.
+        // What they carry: compress_certificate, and trust_anchors after the two bytes of its length.
         assertEquals(capturedCompression("020002"), compressionOf(AetherFingerprint.CHROME))
         assertEquals(capturedCompression("020002"), compressionOf(AetherFingerprint.CHROME_120))
         assertEquals(capturedCompression("06000100020003"), compressionOf(AetherFingerprint.FIREFOX))
@@ -269,7 +270,6 @@ class AetherKeysTest {
             "79090804d679090a04d679090b04d679090c04d679090d04d679090f"
         assertEquals(trustAnchors.drop(4), trustAnchorsHex(AetherFingerprint.CHROME.trustAnchors!!))
         assertEquals(trustAnchors.take(4).toInt(16) * 2, trustAnchors.drop(4).length)
-        assertEquals("1770".toInt(16), AetherFingerprint.CHROME.serverPadding)
 
         // Chrome has sent its extensions in a new order on each handshake since its version 110, Chrome 120 too;
         // Firefox, Python and Go keep one order, which no capture shows alone.
@@ -342,7 +342,6 @@ class AetherKeysTest {
                 "--tls-cert-compression", "brotli",
                 "--tls-alps", "new",
                 "--tls-trust-anchors", AetherFingerprint.CHROME.trustAnchors,
-                "--tls-server-padding", "6000",
                 "--enable-grease-sigalgs",
                 "--enable-ech-grease",
             ),
@@ -426,7 +425,7 @@ class AetherKeysTest {
         assertEquals(
             "aether --register all --tls-ciphers ALL:!aPSK:!ECDSA+SHA1:!3DES --tls-groups X25519MLKEM768:X25519:P-256:P-384 " +
                 "--tls-sigalgs ${AetherFingerprint.CHROME.sigalgs} --tls-cert-compression brotli --tls-alps new " +
-                "--tls-trust-anchors ${AetherFingerprint.CHROME.trustAnchors} --tls-server-padding 6000 " +
+                "--tls-trust-anchors ${AetherFingerprint.CHROME.trustAnchors} " +
                 "--enable-grease-sigalgs --enable-ech-grease",
             AetherKeys.builtCommand(AetherKeysSettings())
         )
