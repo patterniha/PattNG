@@ -610,7 +610,7 @@
     <string name="aether_lab_ech_domain">د ECH ډومېن</string>
     <string name="aether_invalid_ech_dns">د ECH DNS باید udp://IP، tcp://IP یا د DNS-over-HTTPS سرور https:// پته وي</string>
     <string name="aether_invalid_ech_domain">د ECH ډومېن باید د ډومېن نوم وي، لکه cloudflare-ech.com</string>
-    <string name="aether_invalid_masque_sni">د MASQUE SNI باید د ډومېن نوم وي لکه www.chess.com، د هغوی په کامو سره جلا لیست، یا auto</string>
+    <string name="aether_invalid_masque_sni">د MASQUE SNI باید د ډومېن نوم وي لکه chatgpt.com، د هغوی په کامو سره جلا لیست، یا auto</string>
     <string name="aether_lab_dns">د تونل دننه DNS</string>
     <string name="aether_hint_dns">په کامو سره جلا؛ د 1.1.1.1 او 1.0.0.1 لپاره یې خالي پرېږدئ</string>
     <string name="aether_invalid_dns">د DNS سرورونو پتې ولیکئ لکه 1.1.1.1 یا 10.0.0.1:5353، په کامو سره جلا</string>
