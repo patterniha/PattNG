@@ -134,6 +134,7 @@ class ServerViewModel(
                 val sha256 = withContext(Dispatchers.IO) {
                     CertificateFingerprintManager.fetchForManualFill(temp)
                 }
+                if (!state.matchesFingerprintRequest(temp)) return@launch
                 if (sha256.isNullOrBlank()) {
                     toast(R.string.toast_fetch_cert_sha256_failed)
                 } else {
@@ -145,4 +146,9 @@ class ServerViewModel(
             }
         }
     }
+
+    private fun ServerUiState.matchesFingerprintRequest(request: ProfileItem): Boolean =
+        address == request.server && port == request.serverPort && sni == request.sni &&
+            streamSecurity == request.security && pinnedCA256 == request.pinnedCA256 &&
+            (configType != EConfigType.MASQUE || alpn == request.alpn)
 }

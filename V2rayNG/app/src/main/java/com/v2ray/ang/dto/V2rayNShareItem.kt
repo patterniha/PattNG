@@ -108,6 +108,12 @@ data class V2rayNShareItem(
                 "raw" -> "tcp"
                 else -> NetworkType.fromString(Network).type
             }
+        val strategy = when (ProtoExtraObj?.MultipleLoad) {
+            2 -> BalancerStrategyType.RANDOM
+            3 -> BalancerStrategyType.ROUND_ROBIN
+            4 -> BalancerStrategyType.LEAST_LOAD
+            else -> BalancerStrategyType.LEAST_PING
+        }
         val profile = ProfileItem(
             configType = configType,
             remarks = Remarks.orEmpty(),
@@ -166,12 +172,8 @@ data class V2rayNShareItem(
             portHoppingInterval = ProtoExtraObj?.HopInterval,
             bandwidthDown = ProtoExtraObj?.DownMbps?.takeIf { it > 0 }?.let { "${it}Mbps" },
             bandwidthUp = ProtoExtraObj?.UpMbps?.takeIf { it > 0 }?.let { "${it}Mbps" },
-            policyGroupType = when (ProtoExtraObj?.MultipleLoad) {
-                2 -> BalancerStrategyType.RANDOM.policyGroupType
-                3 -> BalancerStrategyType.ROUND_ROBIN.policyGroupType
-                4 -> BalancerStrategyType.LEAST_LOAD.policyGroupType
-                else -> BalancerStrategyType.LEAST_PING.policyGroupType
-            },
+            // Keep the previous value on ordinary profiles: duplicateIdentity includes this field.
+            policyGroupType = if (configType == EConfigType.POLICYGROUP) strategy.policyGroupTypeValue else strategy.policyGroupType,
             // NOTE: not safe, suggest converting and rewriting
             // policyGroupSubscriptionId = ProtoExtraObj?.SubChildItems,
             policyGroupSubscriptionId = if (ProtoExtraObj?.SubChildItems == "self") "self" else null,

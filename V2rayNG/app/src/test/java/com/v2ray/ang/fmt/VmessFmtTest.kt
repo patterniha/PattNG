@@ -1,15 +1,14 @@
 package com.v2ray.ang.fmt
 
 import android.text.TextUtils
-import android.util.Base64
 import android.util.Log
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.VmessQRCode
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.util.Base64Util
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
-import com.v2ray.ang.util.Utils
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -24,7 +23,6 @@ import java.util.Base64 as JavaBase64
 
 class VmessFmtTest {
 
-    private lateinit var mockBase64: MockedStatic<Base64>
     private lateinit var mockTextUtils: MockedStatic<TextUtils>
     private lateinit var mockLog: MockedStatic<Log>
 
@@ -39,35 +37,6 @@ class VmessFmtTest {
         logLevelBefore = field.getInt(LogUtil)
         field.setInt(LogUtil, Log.VERBOSE)
 
-        mockBase64 = mockStatic(Base64::class.java)
-        mockBase64.`when`<ByteArray> {
-            Base64.decode(Mockito.anyString(), Mockito.anyInt())
-        }.thenAnswer { invocation ->
-            val input = (invocation.arguments[0] as String).replace('+', '-').replace('/', '_')
-            try {
-                JavaBase64.getUrlDecoder().decode(input)
-            } catch (_: Exception) {
-                ByteArray(0)
-            }
-        }
-        mockBase64.`when`<String> {
-            Base64.encodeToString(Mockito.any(), Mockito.anyInt())
-        }.thenAnswer { invocation ->
-            val input = invocation.arguments[0] as ByteArray
-            val flags = invocation.arguments[1] as Int
-            val encoder = if ((flags and Base64.URL_SAFE) != 0) {
-                JavaBase64.getUrlEncoder()
-            } else {
-                JavaBase64.getEncoder()
-            }
-            val result = encoder.encodeToString(input)
-            if ((flags and Base64.NO_WRAP) != 0) {
-                result.replace("\r", "").replace("\n", "")
-            } else {
-                result
-            }
-        }
-
         mockTextUtils = mockStatic(TextUtils::class.java)
         mockTextUtils.`when`<Boolean> { TextUtils.isEmpty(Mockito.any()) }.thenAnswer { invocation ->
             val cs = invocation.arguments[0] as? CharSequence
@@ -79,7 +48,6 @@ class VmessFmtTest {
 
     @AfterEach
     fun tearDown() {
-        mockBase64.close()
         mockTextUtils.close()
         mockLog.close()
         LogUtil::class.java.getDeclaredField("cachedMinPriority").apply { isAccessible = true }
@@ -106,7 +74,7 @@ class VmessFmtTest {
                 "insecure": "1"
             }
         """.trimIndent()
-        val base64Str = AppConfig.VMESS + Utils.encode(json)
+        val base64Str = AppConfig.VMESS + Base64Util.encode(json)
         val profile = VmessFmt.parse(base64Str)
 
         assertNotNull(profile)
