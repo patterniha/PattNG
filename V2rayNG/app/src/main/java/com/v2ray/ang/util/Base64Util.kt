@@ -17,7 +17,9 @@ object Base64Util {
      */
     fun decode(text: String?): String {
         if (text.isNullOrBlank()) return ""
-        val cleaned = text.trimStart('\uFEFF').filterNot { it.isWhitespace() }
+        // PattNG: drops every character outside the alphabets, as Android's decoder skipped them: copied links
+        // often end in an emoji or an invisible mark
+        val cleaned = text.filter { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it in "+/-_=" }
         return tryDecodeBase64(cleaned)
             ?: cleaned.trimEnd('=').takeIf { it != cleaned }?.let(::tryDecodeBase64)
             ?: ""
