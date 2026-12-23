@@ -227,6 +227,11 @@
         <item>Firefox</item>
         <item>Semi-Python</item>
         <item>Go</item>
+        <item>Chrome shuffle extensions</item>
+        <item>Chrome 120 shuffle extensions</item>
+        <item>Firefox shuffle extensions</item>
+        <item>Semi-Python shuffle extensions</item>
+        <item>Go shuffle extensions</item>
     </string-array>
     <!-- The resolvers and the domains the ECH fields offer, the default first; either field takes any other value the core does. -->
     <string-array name="aether_ech_dns_options" translatable="false">
@@ -264,6 +269,11 @@
         <item>firefox</item>
         <item>semi-python</item>
         <item>go</item>
+        <item>chrome-shuffle</item>
+        <item>chrome-120-shuffle</item>
+        <item>firefox-shuffle</item>
+        <item>semi-python-shuffle</item>
+        <item>go-shuffle</item>
     </string-array>
     <string-array name="aether_transport_entries" translatable="false">
         <item>HTTP/3</item>

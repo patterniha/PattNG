@@ -295,6 +295,13 @@ private const val CHROME_TRUST_ANCHORS = "44947.2.1:44947.2.6:44947.2.13:44947.2
  * ticket, the new order on each handshake) a fingerprint without it turns off, and what the core leaves out unless told
  * otherwise a fingerprint with it turns on. The core takes these options from Aether 2.3.10 on, --tls13-ciphers,
  * --tls-key-shares and --enable-grease-sigalgs from 2.3.8 on.
+ *
+ * Each client comes twice. The first keeps BoringSSL's one order of the extensions, the server name first, for Chrome
+ * too, which has sent its own in a new order on each handshake since its version 110. The second, whose type ends in
+ * -shuffle, has the same options but for that order, a new one on each handshake. That leaves the server name to the
+ * second packet of a ClientHello with a post-quantum key share about half the time, and a firewall that looks for an
+ * allowed name in the first packet alone drops that handshake, as one before Cloudflare's MASQUE gateways did in
+ * December 2026.
  */
 enum class AetherFingerprint(
     val type: String,
@@ -323,7 +330,7 @@ enum class AetherFingerprint(
     /** A session_ticket extension; without it, --disable-session-ticket. */
     val sessionTicket: Boolean = true,
     /** The extensions in a new order on each handshake; without it, --disable-extension-permutation. */
-    val permuteExtensions: Boolean = true,
+    val permuteExtensions: Boolean = false,
 ) {
     /**
      * Chrome's own rule rather than a list, which BoringSSL orders as it does for Chrome, by the phone's AES
@@ -336,11 +343,11 @@ enum class AetherFingerprint(
      * Chrome does.
      *
      * Its signature algorithms after a GREASE value, which BoringSSL sends only when told to: ML-DSA-44, -65 and -87,
-     * then its eight. Its extensions, all of which BoringSSL sends as Chrome does, Chrome's BoringSSL being the same:
-     * brotli certificate compression; ALPS for HTTP/2 under the new codepoint; a GREASE ECH; its 28 trust anchors;
-     * OCSP, signed certificate timestamps and a session ticket; and a new order on each handshake, as Chrome's since
-     * its version 110. No padding asked of the server: Chrome asks for it only in an experiment that is off by
-     * default, which its ClientHello of October 2026 was in, for 6000 bytes, and those of December 2026 are not.
+     * then its eight. Its extensions, all of which BoringSSL sends as Chrome does but for their order, Chrome's
+     * BoringSSL being the same: brotli certificate compression; ALPS for HTTP/2 under the new codepoint; a GREASE ECH;
+     * its 28 trust anchors; OCSP, signed certificate timestamps and a session ticket. No padding asked of the server:
+     * Chrome asks for it only in an experiment that is off by default, which its ClientHello of October 2026 was in,
+     * for 6000 bytes, and those of December 2026 are not.
      */
     CHROME(
         "chrome",
@@ -361,7 +368,7 @@ enum class AetherFingerprint(
      * are X25519, P-256 and P-384, none of them post-quantum, with a key share for X25519, which BoringSSL sends of
      * itself. GREASE as Chrome's, but none among its signature algorithms, which are Chrome's eight without ML-DSA.
      * Brotli certificate compression, ALPS for HTTP/2 under the old codepoint, a GREASE ECH, OCSP, signed certificate
-     * timestamps, a session ticket and a new order on each handshake; neither trust anchors nor server padding.
+     * timestamps and a session ticket; neither trust anchors nor server padding.
      */
     CHROME_120(
         "chrome-120",
@@ -401,7 +408,6 @@ enum class AetherFingerprint(
         certCompression = "zlib:brotli:zstd",
         echGrease = true,
         sessionTicket = false,
-        permuteExtensions = false,
     ),
 
     /**
@@ -432,7 +438,6 @@ enum class AetherFingerprint(
         tls13Ciphers = "TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:TLS_AES_128_GCM_SHA256",
         ocspStapling = false,
         sct = false,
-        permuteExtensions = false,
     ),
 
     /**
@@ -457,8 +462,34 @@ enum class AetherFingerprint(
             "rsa_pss_rsae_sha512:rsa_pkcs1_sha256:rsa_pkcs1_sha384:rsa_pkcs1_sha512:ecdsa_secp384r1_sha384:" +
             "ecdsa_secp521r1_sha512",
         sessionTicket = false,
-        permuteExtensions = false,
-    );
+    ),
+
+    CHROME_SHUFFLE(CHROME),
+    CHROME_120_SHUFFLE(CHROME_120),
+    FIREFOX_SHUFFLE(FIREFOX),
+    SEMI_PYTHON_SHUFFLE(SEMI_PYTHON),
+    GO_SHUFFLE(GO);
+
+    /** [plain] with its extensions in a new order on each handshake. */
+    constructor(plain: AetherFingerprint) : this(
+        "${plain.type}-shuffle",
+        plain.ciphers,
+        plain.grease,
+        plain.groups,
+        plain.sigalgs,
+        tls13Ciphers = plain.tls13Ciphers,
+        keyShares = plain.keyShares,
+        greaseSigalgs = plain.greaseSigalgs,
+        certCompression = plain.certCompression,
+        alps = plain.alps,
+        trustAnchors = plain.trustAnchors,
+        serverPadding = plain.serverPadding,
+        echGrease = plain.echGrease,
+        ocspStapling = plain.ocspStapling,
+        sct = plain.sct,
+        sessionTicket = plain.sessionTicket,
+        permuteExtensions = true,
+    )
 
     /**
      * The core's options for this fingerprint: its TLS 1.2 suites, its TLS 1.3 order where it has one, its groups, its
