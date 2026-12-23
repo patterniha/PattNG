@@ -175,7 +175,7 @@ class CoreConfigManagerTest {
         val outbound = config.outbounds.last()
         assertEquals(AppConfig.TAG_EXIT_NODE, outbound.tag)
         assertEquals("freedom", outbound.protocol)
-        assertNull(outbound.mux)
+        assertNull(outbound.settings)
 
         // What comes in on that inbound goes out by that outbound, before any other rule is asked.
         assertEquals(2, config.routing.rules.size)
@@ -334,11 +334,11 @@ class CoreConfigManagerTest {
             socks("203.0.113.7", 1080).apply { targetStrategy = "UseIPv4" },
             socks("203.0.113.8", 1080),
         )
-        assertTrue(outbounds.all { it.mux != null })
+        outbounds.forEach { it.settings?.multiplex = V2rayConfig.OutboundBean.OutSettingsBean.MuxBean(maxInnerConns = 8) }
 
         CoreConfigManager.trimOutboundsForSpeedtest(outbounds)
 
-        assertTrue(outbounds.all { it.mux == null && it.targetStrategy == null })
+        assertTrue(outbounds.all { it.settings?.multiplex == null && it.targetStrategy == null })
     }
 
     @Test

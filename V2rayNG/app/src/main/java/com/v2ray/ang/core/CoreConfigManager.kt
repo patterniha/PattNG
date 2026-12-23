@@ -594,8 +594,8 @@ object CoreConfigManager {
      */
     internal fun trimOutboundsForSpeedtest(outbounds: List<V2rayConfig.OutboundBean>) {
         outbounds.forEach { outbound ->
-            // xdrive outbounds keep their mux: Xray-core refuses to load them without Mux.Cool.
-            if (outbound.streamSettings?.network != NetworkType.XDRIVE.type) outbound.mux = null
+            // xdrive outbounds keep their mux: Xray-core refuses to load them without Mux.
+            if (outbound.streamSettings?.network != NetworkType.XDRIVE.type) outbound.settings?.multiplex = null
             outbound.targetStrategy = null
         }
     }
@@ -1091,7 +1091,6 @@ object CoreConfigManager {
                     tag = "dns-out",
                     settings = V2rayConfig.OutboundBean.OutSettingsBean(userLevel = 12),
                     streamSettings = null,
-                    mux = null
                 )
             )
         }
@@ -1145,7 +1144,6 @@ object CoreConfigManager {
                     tag = "dns-out",
                     settings = V2rayConfig.OutboundBean.OutSettingsBean(userLevel = 12),
                     streamSettings = null,
-                    mux = null
                 )
             )
         }
