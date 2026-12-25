@@ -228,10 +228,10 @@
     <string name="server_lab_mux_enabled">Ativar Mux</string>
     <string name="server_lab_summary_mux_enabled">Reduz a latência do handshake, mas pode diminuir o débito em streaming, transferências ou testes de velocidade</string>
     <string name="server_lab_mux_max_inner_conns">Máximo de ligações internas TCP</string>
-    <string name="server_lab_mux_max_reuse_times">Máximo de reutilizações TCP</string>
+    <string name="server_lab_mux_max_reuse_times">Vezes máximas de reutilização TCP</string>
     <string name="server_lab_mux_xudp_max_inner_conns">Máximo de ligações internas XUDP</string>
-    <string name="server_lab_mux_xudp_max_reuse_times">Máximo de reutilizações XUDP</string>
-    <string name="server_lab_mux_xudp_proxy_udp443">Tratamento do UDP/443 no túnel mux</string>
+    <string name="server_lab_mux_xudp_max_reuse_times">Vezes máximas de reutilização XUDP</string>
+    <string name="server_lab_mux_xudp_proxy_udp443">Tratamento do QUIC no túnel mux</string>
     <string-array name="mux_xudp_quic_entries">
         <item>reject</item>
         <item>allow</item>
