@@ -3,6 +3,7 @@ package com.v2ray.ang.util
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.LOOPBACK
 import com.v2ray.ang.BuildConfig
+import com.v2ray.ang.core.ArmanCoreManager
 import com.v2ray.ang.dto.UrlContentRequest
 import okhttp3.Credentials
 import okhttp3.Headers
@@ -23,6 +24,15 @@ import java.net.URL
 import java.util.concurrent.TimeUnit
 
 object HttpUtil {
+
+    /**
+     * PattNG: in Firefox VPN mode a fetch without the local proxy inbound
+     * would resolve and dial direct, leaking the device IP and DNS query
+     * outside the chain. Such fetches are refused; with the proxy inbound
+     * they go through the running chain (and fail when it is not running).
+     */
+    private fun directFetchRefused(httpPort: Int): Boolean =
+        httpPort == 0 && ArmanCoreManager.isFirefoxEnabled()
 
     /**
      * Converts the domain part of a URL string to its IDN (Punycode, ASCII Compatible Encoding) format.
@@ -73,6 +83,12 @@ object HttpUtil {
      * @return The resolved IP address or the original input (if it's already an IP or resolution fails)
      */
     fun resolveHostToIP(host: String, ipv6Preferred: Boolean = false): List<String>? {
+        if (ArmanCoreManager.isFirefoxEnabled()) {
+            // Local resolution is a DNS leak in chain mode; the name must
+            // reach Mozilla's exit unresolved.
+            LogUtil.w(AppConfig.TAG, "Local host resolution refused in Firefox VPN mode")
+            return null
+        }
         try {
             // If it's already an IP address, return it as a list
             if (Utils.isPureIpAddress(host)) {
@@ -113,6 +129,10 @@ object HttpUtil {
      * @return The content of the URL as a string.
      */
     fun getUrlContent(request: UrlContentRequest): String? {
+        if (directFetchRefused(request.httpPort)) {
+            LogUtil.w(AppConfig.TAG, "Direct URL fetch refused in Firefox VPN mode")
+            return null
+        }
         val url = request.url?.toHttpUrlOrNull() ?: return null
         val client = buildOkHttpClient(request.timeout, request.httpPort, request.proxyUsername, request.proxyPassword, followRedirects = true)
         val requestBuilder = Request.Builder()
@@ -151,6 +171,9 @@ object HttpUtil {
         request: UrlContentRequest,
         onResponseHeaders: ((Headers) -> Unit)? = null
     ): String {
+        if (directFetchRefused(request.httpPort)) {
+            throw IOException("Direct URL fetch refused in Firefox VPN mode")
+        }
         var currentUrl = request.url
         var redirects = 0
         val maxRedirects = 3
@@ -293,6 +316,10 @@ object HttpUtil {
         request: UrlContentRequest,
         targetFile: File
     ): DownloadResult {
+        if (directFetchRefused(request.httpPort)) {
+            LogUtil.w(AppConfig.TAG, "Direct download refused in Firefox VPN mode")
+            return DownloadResult.Failure
+        }
         val url = request.url ?: return DownloadResult.Failure
         val client = buildOkHttpClient(request.timeout, request.httpPort, request.proxyUsername, request.proxyPassword, followRedirects = true)
         val requestBuilder = Request.Builder()

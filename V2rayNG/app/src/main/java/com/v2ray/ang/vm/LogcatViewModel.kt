@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.core.content.FileProvider
 import androidx.lifecycle.viewModelScope
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.core.ArmanCoreManager
 import com.v2ray.ang.R
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
@@ -87,7 +88,12 @@ class LogcatViewModel(application: Application) : BaseViewModel(application) {
 
     fun shareLogcat(cacheDir: File) {
         viewModelScope.launch(Dispatchers.IO) {
-            val logText = filteredLogs.value.joinToString("\n")
+            // The Firefox core's own log rides along (masked in
+            // ArmanCoreManager.coreLogTail): logcat alone cannot tell an
+            // operator blocking Mozilla/WARP from a chain failure.
+            val coreLog = ArmanCoreManager.coreLogTail(app)
+            val logText = filteredLogs.value.joinToString("\n") +
+                if (coreLog.isBlank()) "" else "\n\n=== Firefox VPN core log ===\n" + coreLog
 
             try {
                 val shareDir = File(cacheDir, "shared_logs").apply {

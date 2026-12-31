@@ -35,7 +35,7 @@ object CoreConfigManager {
     /**
      * Build the runtime configuration for normal startup.
      */
-    fun getV2rayConfig(context: Context, guid: String): ConfigResult {
+    fun getV2rayConfig(context: Context, guid: String, forExport: Boolean = false): ConfigResult {
         try {
             val configContext = CoreConfigContextBuilder.build(context, guid)
                 ?: return ConfigResult(
@@ -44,6 +44,7 @@ object CoreConfigManager {
                     errorMessage = "Failed to build config context"
                 )
             if (configContext.isCustom) {
+                if (ArmanCoreManager.isFirefoxEnabled()) return armanChainFailure(context, guid, ArmanCoreManager.LocalizedError(R.string.arman_error_custom_unsupported))
                 return buildV2rayCustomConfig(configContext, routeAether = true)
             }
             val unresolved = configContext.resolvedOutbounds.firstNotNullOfOrNull { it.unresolvedHop } ?: configContext.unresolvedTarget
@@ -51,7 +52,33 @@ object CoreConfigManager {
             val dependency = AetherDependency.of(configContext.resolvedOutbounds)
             aetherFailure(context, guid, dependency)?.let { return it }
             if (takesExitNodeName(dependency, configContext.resolvedOutbounds)) return exitNodeNameFailure(context, guid)
+            if (ArmanCoreManager.isChainEnabled()) {
+                armanChainRefusal(configContext, dependency)?.let { return armanChainFailure(context, guid, it) }
+            }
             val v2rayConfig = buildUnifiedConfig(configContext)
+            if (ArmanCoreManager.isFirefoxEnabled()) {
+                // An export never carries the running core's random SOCKS
+                // credential (or its dashboard token, which is not in the
+                // configuration at all): it gets a placeholder endpoint, and
+                // AngConfigManager masks the result again before sharing.
+                val endpoint = if (forExport) {
+                    ArmanCoreManager.Endpoint(AppConfig.LOOPBACK, 0, "", "", "", "")
+                } else {
+                    ArmanCoreManager.currentEndpoint()
+                        ?: return armanChainFailure(
+                            context, guid,
+                            ArmanCoreManager.LocalizedError(R.string.arman_error_not_running_refusing_direct),
+                        )
+                }
+                val failure = if (ArmanCoreManager.isChainEnabled()) {
+                    applyArmanChain(v2rayConfig, endpoint)
+                } else {
+                    // Firefox only: the profile outbound is replaced by
+                    // Mozilla itself; the selected profile is not dialed.
+                    applyFirefoxOnly(v2rayConfig, endpoint)
+                }
+                failure?.let { return armanChainFailure(context, guid, it) }
+            }
             if (lacksMainOutbound(v2rayConfig)) return mainOutboundFailure(context, guid)
             unbuiltRoutingTarget(v2rayConfig)?.let { return routingTargetFailure(context, guid, it) }
             unbuiltGroupFallback(v2rayConfig)?.let { return groupFallbackFailure(context, guid, it) }
@@ -80,6 +107,37 @@ object CoreConfigManager {
     }
 
     /**
+     * Firefox-only configuration with no profile selected at all: the
+     * template inbounds (local SOCKS and TUN, sniffing as configured)
+     * and Mozilla as the only outbound, fail-closed.
+     */
+    fun getFirefoxOnlyConfig(context: Context): ConfigResult {
+        return try {
+            val endpoint = ArmanCoreManager.currentEndpoint()
+                ?: return armanChainFailure(
+                    context, "",
+                    ArmanCoreManager.LocalizedError(R.string.arman_error_not_running_refusing_direct),
+                )
+            val v2rayConfig = initV2rayConfig(context)
+            v2rayConfig.log.loglevel = MmkvManager.decodeSettingsString(AppConfig.PREF_LOGLEVEL) ?: "warning"
+            v2rayConfig.remarks = context.getString(R.string.arman_mode_firefox)
+            configureInbounds(v2rayConfig)
+            applySpeedDisabled(v2rayConfig)
+            applyFirefoxOnly(v2rayConfig, endpoint)?.let {
+                return armanChainFailure(context, "", it)
+            }
+            ConfigResult(status = true, guid = "", content = JsonUtil.toJson(v2rayConfig))
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Failed to build Firefox-only config", e)
+            ConfigResult(
+                status = false,
+                guid = "",
+                errorMessage = "Failed to build Firefox-only config: ${e.message ?: e.javaClass.simpleName}",
+            )
+        }
+    }
+
+    /**
      * Build a lightweight configuration for latency testing.
      *
      * The core flow is reused, then non-essential sections are removed. A configuration that runs
@@ -96,6 +154,12 @@ object CoreConfigManager {
                     errorMessage = "Failed to build config context"
                 )
             if (configContext.isCustom) {
+                if (ArmanCoreManager.isFirefoxEnabled()) {
+                    return armanChainFailure(
+                        context, guid,
+                        ArmanCoreManager.LocalizedError(R.string.arman_error_custom_unsupported),
+                    )
+                }
                 return buildV2rayCustomConfig(configContext)
             }
             // Only the primary outbound is measured, beside the fallback a group that is the primary names.
@@ -104,11 +168,29 @@ object CoreConfigManager {
             aetherFailure(context, guid, dependency)?.let { return it }
             speedtestCoresRefusal(configContext.resolvedOutbounds)?.let { refusal -> aetherFailure(context, guid, refusal)?.let { return it } }
             if (takesExitNodeName(dependency, configContext.resolvedOutbounds)) return exitNodeNameFailure(context, guid)
+            if (ArmanCoreManager.isFirefoxEnabled()) {
+                // A bulk test in Firefox/chain mode measures through
+                // Mozilla: the worker connects the core first (strict,
+                // Owner.TEST), and each tested profile dials its server
+                // through it by dialerProxy, exactly as the chain does.
+                // Without a running core the test refuses instead of
+                // probing direct.
+                armanChainRefusal(configContext, dependency, primaryOnly = true)
+                    ?.let { return armanChainFailure(context, guid, it) }
+            }
             val v2rayConfig = buildUnifiedConfig(configContext)
             // A test would measure the direct way out in place of the profile.
             if (lacksMainOutbound(v2rayConfig)) return mainOutboundFailure(context, guid)
             postProcessForSpeedtest(v2rayConfig)
-
+            if (ArmanCoreManager.isFirefoxEnabled()) {
+                val endpoint = ArmanCoreManager.currentEndpoint()
+                    ?: return armanChainFailure(
+                        context, guid,
+                        ArmanCoreManager.LocalizedError(R.string.arman_error_not_running_refusing_direct),
+                    )
+                applyArmanChain(v2rayConfig, endpoint, fullRouting = false)
+                    ?.let { return armanChainFailure(context, guid, it) }
+            }
             // Not routed through an inbound of this configuration: a test's core of its own dials out through
             // the exit of the process's Xray, see AetherCoreManager.exitConfiguration, and the session's core,
             // which a test may measure through, through the session's inbound.
@@ -320,7 +402,11 @@ object CoreConfigManager {
 
         applyObservability(v2rayConfig, balancerStrategies)
         applySpeedDisabled(v2rayConfig)
-        resolveOutboundDomainsToHosts(v2rayConfig)
+        // In Firefox VPN mode the server name must reach Mozilla's exit unresolved; looking it
+        // up here would ask the local network and pin the outbound to that answer.
+        if (!ArmanCoreManager.isFirefoxEnabled()) {
+            resolveOutboundDomainsToHosts(v2rayConfig)
+        }
 
         return v2rayConfig
     }
@@ -682,6 +768,306 @@ object CoreConfigManager {
         return core.through(port)
     }
 
+    /** PattNG: an Arman chain refusal, as a failure whose message is meant for the screen. */
+    private fun armanChainFailure(
+        context: Context,
+        guid: String,
+        error: ArmanCoreManager.LocalizedError,
+    ): ConfigResult {
+        val message = error.resolve(context)
+        LogUtil.w(AppConfig.TAG, "Firefox VPN chain refused: $message, guid=$guid")
+        return ConfigResult(status = false, guid = guid, errorMessage = message, localizedError = true)
+    }
+
+    /**
+     * PattNG: [content] with the Arman chain's own secrets removed, for an
+     * export/share: the random SOCKS credential of the `arman-chain`
+     * outbound (its endpoint becomes a placeholder) and any dashboard
+     * local-token field, wherever it sits. The selected profile's own
+     * credentials stay: a full-config export is meant to carry them.
+     * Unparseable content is returned unchanged only when it cannot hold
+     * the chain outbound; a chain export that cannot be masked is refused
+     * by returning an empty string.
+     */
+    internal fun maskArmanSecretsForExport(content: String): String {
+        val root = try {
+            com.google.gson.JsonParser.parseString(content)
+        } catch (_: Exception) {
+            return if (AppConfig.TAG_ARMAN_CHAIN in content) "" else content
+        }
+        if (!root.isJsonObject) {
+            return if (AppConfig.TAG_ARMAN_CHAIN in content) "" else content
+        }
+        fun scrub(element: com.google.gson.JsonElement) {
+            when {
+                element.isJsonObject -> {
+                    val obj = element.asJsonObject
+                    for (key in listOf("localToken", "local_token", "dashboardToken", "dashboard_token", "x-local-token")) {
+                        obj.remove(key)
+                    }
+                    if (obj.get("tag")?.takeIf { it.isJsonPrimitive }?.asString == AppConfig.TAG_ARMAN_CHAIN) {
+                        obj.get("settings")?.takeIf { it.isJsonObject }?.asJsonObject?.apply {
+                            remove("user")
+                            remove("pass")
+                            remove("username")
+                            remove("password")
+                            addProperty("address", AppConfig.LOOPBACK)
+                            addProperty("port", 0)
+                        }
+                    }
+                    obj.entrySet().forEach { scrub(it.value) }
+                }
+                element.isJsonArray -> element.asJsonArray.forEach { scrub(it) }
+                else -> Unit
+            }
+        }
+        scrub(root)
+        return com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(root)
+    }
+
+    /**
+     * PattNG: why the Arman chain refuses this configuration, null when it does not. The MVP
+     * chains one plain profile: a proxy chain, a policy group, an Aether outbound, or a
+     * routing target beside the selected profile would each dial somewhere the chain does
+     * not govern, so they are refused clearly instead of partly chained. With [primaryOnly]
+     * (a latency test) only the primary outbound is judged.
+     */
+    internal fun armanChainRefusal(
+        configContext: CoreConfigContext,
+        dependency: AetherDependency,
+        primaryOnly: Boolean = false,
+    ): ArmanCoreManager.LocalizedError? {
+        val primary = configContext.resolvedOutbounds.firstOrNull()
+            ?: return ArmanCoreManager.LocalizedError(R.string.arman_error_no_profile_to_chain)
+        if (dependency != AetherDependency.None) {
+            return ArmanCoreManager.LocalizedError(R.string.arman_error_aether_unsupported)
+        }
+        when (primary.resolvedType) {
+            CoreResolvedType.PROXYCHAIN -> return ArmanCoreManager.LocalizedError(R.string.arman_error_proxy_chain_unsupported)
+            CoreResolvedType.POLICYGROUP -> return ArmanCoreManager.LocalizedError(R.string.arman_error_policy_group_unsupported)
+            CoreResolvedType.NORMAL -> Unit
+        }
+        if (!primaryOnly && configContext.resolvedOutbounds.size > 1) {
+            return ArmanCoreManager.LocalizedError(R.string.arman_error_routing_target_unsupported)
+        }
+        // Resolve methods "1" and "2" look the server name up on this device
+        // while the configuration is built and pin the answer: a local DNS
+        // leak, and the name never reaches Mozilla's exit. Only "0" (do not
+        // resolve) is compatible with the chain.
+        if (MmkvManager.decodeSettingsString(
+                AppConfig.PREF_OUTBOUND_DOMAIN_RESOLVE_METHOD,
+                AppConfig.DEFAULT_OUTBOUND_DOMAIN_RESOLVE_METHOD,
+            ) != "0"
+        ) {
+return ArmanCoreManager.LocalizedError(R.string.arman_error_local_resolve_unsupported)
+        }
+        // The entry and the profile its outbound is actually built from are judged
+        // both, so a resolved hop can never carry an unvalidated server.
+        return ArmanCoreManager.chainProfileError(primary.entry.profile)
+            ?: primary.resolvedEntries.firstOrNull()?.let {
+                ArmanCoreManager.chainProfileError(it.profile)
+            }
+    }
+
+    /**
+     * PattNG: chains the selected profile through the running Arman core, fail-closed. The
+     * profile outbound dials through an authenticated SOCKS outbound to Arman
+     * ([AppConfig.TAG_ARMAN_CHAIN]) by `dialerProxy`; every freedom outbound is removed, so
+     * nothing can leave direct; with [fullRouting] the routing is the DNS module and then
+     * everything to the profile, and DNS keeps only the remote servers, answered inside the
+     * tunnel. The server name is passed on unresolved for Mozilla's exit to resolve.
+     * Returns why it refused, null once applied. Normal mode never calls this.
+     */
+    internal fun applyArmanChain(
+        v2rayConfig: V2rayConfig,
+        endpoint: ArmanCoreManager.Endpoint,
+        fullRouting: Boolean = true,
+    ): ArmanCoreManager.LocalizedError? {
+        val proxy = v2rayConfig.outbounds.firstOrNull { it.tag == AppConfig.TAG_PROXY }
+            ?: return ArmanCoreManager.LocalizedError(R.string.arman_error_no_proxy_outbound)
+        if (v2rayConfig.outbounds.any { it.tag == AppConfig.TAG_ARMAN_CHAIN }) {
+            return ArmanCoreManager.LocalizedError(R.string.arman_error_chain_tag_taken)
+        }
+        // Nothing beside the profile, the freedom outbounds removed below and the
+        // DNS outbound may stay: any other outbound (a routing target, a group
+        // fallback, an exit-node) would dial its server outside the chain.
+        val unexpected = v2rayConfig.outbounds.firstOrNull {
+            it.tag != AppConfig.TAG_PROXY &&
+                it.protocol != AppConfig.PROTOCOL_FREEDOM &&
+                !(it.protocol == "dns" && it.tag == "dns-out")
+        }
+        if (unexpected != null) {
+            return ArmanCoreManager.LocalizedError(R.string.arman_error_another_outbound_unsupported, listOf(unexpected.tag))
+        }
+        if (proxy.streamSettings?.sockopt?.dialerProxy != null) {
+            return ArmanCoreManager.LocalizedError(R.string.arman_error_dialer_proxy_unsupported)
+        }
+        // A WireGuard outbound is built without streamSettings, as the dialMode
+        // code notes; ensureSockopt would create one with network "tcp", a
+        // transport the outbound does not have. Give it a sockopt-only one.
+        if (proxy.streamSettings == null) {
+            proxy.streamSettings =
+                V2rayConfig.OutboundBean.StreamSettingsBean(network = null)
+        }
+        proxy.ensureSockopt().dialerProxy = AppConfig.TAG_ARMAN_CHAIN
+        proxy.ensureSockopt().domainStrategy = "AsIs"
+        // Packet tricks on the socket are refused at validation; clear any that
+        // arrived another way, and the happy-eyeballs race that would resolve
+        // the server name here to race its addresses.
+        proxy.ensureSockopt().dialMode = null
+        proxy.ensureSockopt().happyEyeballs = null
+        proxy.targetStrategy = null
+
+        v2rayConfig.outbounds.removeIf { it.protocol == AppConfig.PROTOCOL_FREEDOM }
+        v2rayConfig.outbounds.add(
+            V2rayConfig.OutboundBean(
+                protocol = "blackhole",
+                tag = AppConfig.TAG_BLOCKED,
+            )
+        )
+        v2rayConfig.outbounds.add(
+            V2rayConfig.OutboundBean(
+                protocol = EConfigType.SOCKS.name.lowercase(),
+                tag = AppConfig.TAG_ARMAN_CHAIN,
+                settings = V2rayConfig.OutboundBean.OutSettingsBean(
+                    address = endpoint.socksHost,
+                    port = endpoint.socksPort,
+                    user = endpoint.socksUsername,
+                    pass = endpoint.socksPassword,
+                ),
+                streamSettings = V2rayConfig.OutboundBean.StreamSettingsBean(
+                    sockopt = V2rayConfig.OutboundBean.StreamSettingsBean.SockoptBean(
+                        domainStrategy = "AsIs",
+                    )
+                ),
+            )
+        )
+        v2rayConfig.observatory = null
+        v2rayConfig.burstObservatory = null
+        // No balancer survives either: its members are outbounds the chain refused.
+        v2rayConfig.routing.balancers = null
+        if (!fullRouting) return null
+        applyChainDnsRouting(v2rayConfig)
+        return null
+    }
+
+    /**
+     * PattNG: Firefox-only mode. The selected profile is not dialed at
+     * all: the main outbound is the authenticated SOCKS listener of the
+     * embedded core in its general mode (Mozilla's ports through Mozilla,
+     * the other ports through WARP while it carries the connections, as
+     * in the standalone app, and nothing direct), with the same
+     * fail-closed DNS and routing as the chain. The inbounds, sniffing
+     * and TUN of the built configuration are kept.
+     */
+    internal fun applyFirefoxOnly(
+        v2rayConfig: V2rayConfig,
+        endpoint: ArmanCoreManager.Endpoint,
+    ): ArmanCoreManager.LocalizedError? {
+        val dnsOut = v2rayConfig.outbounds.firstOrNull { it.protocol == "dns" && it.tag == "dns-out" }
+        v2rayConfig.outbounds.clear()
+        v2rayConfig.outbounds.add(
+            V2rayConfig.OutboundBean(
+                protocol = EConfigType.SOCKS.name.lowercase(),
+                tag = AppConfig.TAG_PROXY,
+                settings = V2rayConfig.OutboundBean.OutSettingsBean(
+                    address = endpoint.socksHost,
+                    port = endpoint.socksPort,
+                    user = endpoint.socksUsername,
+                    pass = endpoint.socksPassword,
+                ),
+                streamSettings = V2rayConfig.OutboundBean.StreamSettingsBean(
+                    sockopt = V2rayConfig.OutboundBean.StreamSettingsBean.SockoptBean(
+                        domainStrategy = "AsIs",
+                    )
+                ),
+            )
+        )
+        v2rayConfig.outbounds.add(
+            V2rayConfig.OutboundBean(
+                protocol = "blackhole",
+                tag = AppConfig.TAG_BLOCKED,
+            )
+        )
+        if (dnsOut != null) v2rayConfig.outbounds.add(dnsOut)
+        v2rayConfig.observatory = null
+        v2rayConfig.burstObservatory = null
+        v2rayConfig.routing.balancers = null
+        applyChainDnsRouting(v2rayConfig)
+        return null
+    }
+
+    /** The chain's fail-closed DNS and routing, shared with Firefox-only. */
+    private fun applyChainDnsRouting(v2rayConfig: V2rayConfig) {
+
+        // DNS: the remote servers alone, plus fakedns where local DNS put it. Domestic and
+        // domain-scoped servers would answer outside the tunnel or for a routing rule the
+        // chain no longer has. A "localhost" remote server is the system resolver,
+        // which answers outside the tunnel, so it is dropped for the default remote.
+        val remoteDns = SettingsManager.getRemoteDnsServers()
+            .filterNot { it.equals(AppConfig.DNS_DIRECT, ignoreCase = true) }
+            .ifEmpty { listOf(AppConfig.DNS_PROXY) }
+        val keptServers = ArrayList<Any>()
+        v2rayConfig.dns?.servers?.forEach { server ->
+            if (server is V2rayConfig.DnsBean.ServersBean && server.address == "fakedns") {
+                keptServers.add(server)
+            }
+        }
+        remoteDns.forEach { keptServers.add(it) }
+        // The standalone core's default DoH servers beside the remote
+        // one, queried in parallel below: every uncached lookup pays
+        // the whole Mozilla (and, in chain mode, profile) round trip,
+        // and on an operator that stalls one DoH endpoint the others
+        // still answer instead of every lookup timing out (seen on
+        // Irancell: 8.8.8.8, 1.1.1.1 and cloudflare-dns.com all
+        // deadline-exceeded through the chain). IP-literal endpoints,
+        // so no bootstrap lookup is needed inside the tunnel.
+        for (server in listOf(
+            "https://1.1.1.1/dns-query",
+            "https://8.8.8.8/dns-query",
+            "https://9.9.9.9/dns-query",
+        )) {
+            if (keptServers.none { it == server }) keptServers.add(server)
+        }
+        val previousDns = v2rayConfig.dns
+        v2rayConfig.dns = V2rayConfig.DnsBean(
+            servers = keptServers,
+            hosts = previousDns?.hosts,
+            queryStrategy = previousDns?.queryStrategy,
+            tag = AppConfig.TAG_DNS,
+            disableFallbackIfMatch = true,
+        ).apply {
+            // Stale answers while refreshing, and parallel queries: DNS
+            // through the tunnel is on the critical path of every page.
+            serveStale = true
+            enableParallelQuery = true
+        }
+
+        val rules = arrayListOf(
+            V2rayConfig.RoutingBean.RulesBean(
+                outboundTag = AppConfig.TAG_PROXY,
+                inboundTag = arrayListOf(AppConfig.TAG_DNS),
+            )
+        )
+        if (v2rayConfig.outbounds.any { it.protocol == "dns" && it.tag == "dns-out" }) {
+            rules.add(
+                V2rayConfig.RoutingBean.RulesBean(
+                    outboundTag = "dns-out",
+                    port = "53",
+                )
+            )
+        }
+        rules.add(
+            V2rayConfig.RoutingBean.RulesBean(
+                outboundTag = AppConfig.TAG_PROXY,
+                network = "tcp,udp",
+            )
+        )
+        v2rayConfig.routing.domainStrategy = "AsIs"
+        v2rayConfig.routing.rules = rules
+        v2rayConfig.routing.balancers = null
+    }
+
     /** PattNG: a configuration with an inbound of its own on the secondary-socks [port], as a failure whose message is meant for the screen. */
     private fun secondaryPortFailure(context: Context, guid: String, port: Int): ConfigResult {
         LogUtil.w(AppConfig.TAG, "An inbound of the configuration listens on the Aether secondary SOCKS port $port, guid=$guid")
@@ -904,8 +1290,10 @@ object CoreConfigManager {
     /**
      * Load the base template from cache or assets and parse it.
      */
-    private fun initV2rayConfig(configContext: CoreConfigContext): V2rayConfig {
-        val context = configContext.context
+    private fun initV2rayConfig(configContext: CoreConfigContext): V2rayConfig =
+        initV2rayConfig(configContext.context)
+
+    private fun initV2rayConfig(context: Context): V2rayConfig {
         val assets: String
         if (needTun()) {
             assets = initConfigCacheWithTun ?: Utils.readTextFromAssets(context, "v2ray_config_with_tun.json")

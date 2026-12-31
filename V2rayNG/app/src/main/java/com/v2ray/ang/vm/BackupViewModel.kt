@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.tencent.mmkv.MMKV
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
+import com.v2ray.ang.core.ArmanCoreManager
 import com.v2ray.ang.dto.entities.WebDavConfig
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsChangeManager
@@ -152,6 +153,12 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
     }
 
     fun backupViaWebDav(cacheDir: File, appName: String) {
+        // WebDAV would dial the backup server direct, outside the Arman
+        // chain; in chain mode it is refused instead of leaking.
+        if (ArmanCoreManager.isFirefoxEnabled()) {
+            toastError(R.string.arman_error_webdav_disabled)
+            return
+        }
         val config = _webDavConfig.value
         if (config == null || (config.baseUrl.isEmpty())) {
             toastError(R.string.title_webdav_config_setting_unknown)
@@ -174,6 +181,12 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
     }
 
     fun restoreViaWebDav(cacheDir: File) {
+        // Same fail-closed rule as the upload: no direct WebDAV dial
+        // while the Arman chain is on.
+        if (ArmanCoreManager.isFirefoxEnabled()) {
+            toastError(R.string.arman_error_webdav_disabled)
+            return
+        }
         val config = _webDavConfig.value
         if (config == null || (config.baseUrl.isEmpty())) {
             toastError(R.string.title_webdav_config_setting_unknown)

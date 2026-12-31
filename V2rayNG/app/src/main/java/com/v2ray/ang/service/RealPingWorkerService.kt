@@ -2,6 +2,7 @@ package com.v2ray.ang.service
 
 import android.content.Context
 import com.v2ray.ang.core.AetherDelayTester
+import com.v2ray.ang.core.ArmanCoreManager
 import com.v2ray.ang.core.CoreConfigContextBuilder
 import com.v2ray.ang.core.CoreConfigManager
 import com.v2ray.ang.core.CoreNativeManager
@@ -55,7 +56,10 @@ class RealPingWorkerService(
 ) {
     private val job = SupervisorJob()
     private val concurrency = SettingsManager.getRealPingConcurrency()
-    private val dispatcher = Executors.newFixedThreadPool(if (onlyTcp) concurrency * 2 else concurrency).asCoroutineDispatcher()
+    // Through one Mozilla tunnel a wide batch only queues on it.
+    private val effectiveConcurrency =
+        if (ArmanCoreManager.isFirefoxEnabled()) minOf(concurrency, 2) else concurrency
+    private val dispatcher = Executors.newFixedThreadPool(if (onlyTcp) effectiveConcurrency * 2 else effectiveConcurrency).asCoroutineDispatcher()
     private val scope = CoroutineScope(job + dispatcher + CoroutineName("RealPingBatchWorker"))
 
     // Names the measurements of this batch in the native core, so that cancel() ends them and no other batch's
@@ -65,6 +69,33 @@ class RealPingWorkerService(
     private val totalCount = AtomicInteger(0)
 
     fun start() {
+        if (ArmanCoreManager.isFirefoxEnabled()) {
+            // Connect Mozilla first (strict, this process owns the core
+            // for the batch); every measurement then dials through it.
+            // If the VPN session owns the core, the connect fails and the
+            // batch reports failures instead of probing direct.
+            scope.launch {
+                val connected = ArmanCoreManager.connectForPing(context)
+                if (connected.isFailure) {
+                    guids.forEach { guid ->
+                        if (scope.isActive) onEvent(RealPingEvent.Result(guid, -1L))
+                    }
+                    if (scope.isActive) onEvent(RealPingEvent.Finish("0"))
+                    close()
+                    return@launch
+                }
+                try {
+                    runJobsAndFinish()
+                } finally {
+                    ArmanCoreManager.release(ArmanCoreManager.Owner.TEST)
+                }
+            }
+            return
+        }
+        scope.launch { runJobsAndFinish() }
+    }
+
+    private suspend fun runJobsAndFinish() {
         val jobs = guids.map { guid ->
             totalCount.incrementAndGet()
             scope.launch {
@@ -86,21 +117,22 @@ class RealPingWorkerService(
             }
         }
 
-        scope.launch {
-            try {
-                joinAll(*jobs.toTypedArray())
-                if (isActive) {
-                    onEvent(RealPingEvent.Finish("0"))
-                }
-            } catch (_: CancellationException) {
-                // If cancelled, don't send finish event to avoid confusion
-            } finally {
-                close()
+        try {
+            joinAll(*jobs.toTypedArray())
+            if (scope.isActive) {
+                onEvent(RealPingEvent.Finish("0"))
             }
+        } catch (_: CancellationException) {
+            // If cancelled, don't send finish event to avoid confusion
+        } finally {
+            close()
         }
     }
 
     fun cancel() {
+        if (ArmanCoreManager.isFirefoxEnabled()) {
+            ArmanCoreManager.release(ArmanCoreManager.Owner.TEST)
+        }
         job.cancel()
         // A measurement blocks its thread in the native core, where a cancelled coroutine does not reach it. The
         // native call runs on a thread of its own: cancel() is often called on the main thread of a service.
@@ -122,6 +154,7 @@ class RealPingWorkerService(
         // An Aether profile is measured through its core alone, unless its subscription chains it with
         // other hops: then it is measured as the chain it runs in, as every chained profile is.
         if (config.configType == EConfigType.AETHER && !CoreConfigContextBuilder.isChained(ProfileEntry(guid, config))) {
+            if (ArmanCoreManager.isFirefoxEnabled()) return retFailure
             return AetherDelayTester.measure(context, guid, config, SettingsManager.getDelayTestUrl())
         }
 
@@ -166,6 +199,7 @@ class RealPingWorkerService(
 
         val config = MmkvManager.decodeServerConfig(guid) ?: return retFailure
         if (config.configType == EConfigType.AETHER) {
+            if (ArmanCoreManager.isFirefoxEnabled()) return retFailure
             return AetherDelayTester.reachability(config)
         }
         if (!config.configType.isComplexType()

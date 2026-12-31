@@ -19,6 +19,7 @@ import com.v2ray.ang.dto.OutboundTrafficStat
 import com.v2ray.ang.dto.SubscriptionUpdateMessage
 import com.v2ray.ang.dto.TestServiceMessage
 import com.v2ray.ang.dto.entities.ProfileItem
+import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.BrowserDialerMode
 import com.v2ray.ang.extension.delay
 import com.v2ray.ang.extension.isNotNullEmpty
@@ -41,6 +42,7 @@ import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import libv2ray.CoreCallbackHandler
 import libv2ray.CoreController
@@ -85,6 +87,26 @@ object CoreServiceManager {
     @Volatile
     private var aetherExitHandled = false
 
+    /** Owns the Arman chain start, which connects and probes before Xray may start; cancelled on stop. */
+    private val chainScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var chainStartJob: Job? = null
+
+    /** True while a chain session connects Arman and Xray is not up yet; the service counts as running. */
+    @Volatile
+    private var chainConnecting = false
+
+    /** True while the running session uses Firefox VPN (chain or Firefox only), from start to stop. */
+    @Volatile
+    private var chainSession = false
+
+    /** The Firefox mode the running session started in; OFF for a normal session. */
+    @Volatile
+    private var sessionMode = ArmanCoreManager.Mode.OFF
+
+    /** Set once an Arman exit has stopped the service, so a second report of the same exit is a no-op. */
+    @Volatile
+    private var armanExitHandled = false
+
     @Volatile
     private var isReloading = false
 
@@ -113,7 +135,7 @@ object CoreServiceManager {
      * reload has stopped for a moment. What answers a state query, or decides between a start and a
      * stop, goes by this one.
      */
-    fun isServiceRunning() = ReloadOutcome.serviceRuns(
+    fun isServiceRunning() = chainConnecting || ReloadOutcome.serviceRuns(
         coreRunning = isRunning(),
         reloading = isReloading,
         stoppedMeanwhile = networkMonitor == null,
@@ -141,7 +163,10 @@ object CoreServiceManager {
 
     /** PattNG: [startCoreLoop], counted in [startsUnderWay] while it runs. */
     private fun startCoreLoopCounted(vpnInterface: ParcelFileDescriptor?): Boolean {
-        if (isRunning()) {
+        // A chain start job still active after a stop is finishing a blocking
+        // connect or launch that cancellation cannot reach; a new start beside
+        // it would race it for Xray and the Arman core.
+        if (isRunning() || chainConnecting || chainStartJob?.isActive == true) {
             LogUtil.w(AppConfig.TAG, "StartCore-Manager: Core already running")
             return false
         }
@@ -182,8 +207,115 @@ object CoreServiceManager {
         ContextCompat.registerReceiver(service, mMsgReceive, mFilter, Utils.receiverFlags())
 
         currentVpnInterface = vpnInterface
+        if (ArmanCoreManager.isFirefoxEnabled()) {
+            startChainCoreLoop(service, vpnInterface)
+            return
+        }
         launchCore(service, vpnInterface)
         startNetworkMonitor(service)
+    }
+
+    /**
+     * PattNG: a chain start. Arman connects to Mozilla and probes the selected server first,
+     * which can take a minute, so it runs off the main thread and Xray (and with it any
+     * traffic) starts only after the probe passes; until then the TUN, where one is up,
+     * carries nothing rather than anything direct. A failure stops the whole service with
+     * the reason, and Xray never starts.
+     */
+    private fun startChainCoreLoop(service: Service, vpnInterface: ParcelFileDescriptor?) {
+        chainSession = true
+        sessionMode = ArmanCoreManager.mode()
+        chainConnecting = true
+        armanExitHandled = false
+        ArmanCoreManager.setOnProcessExit { onArmanExit() }
+        val guid = MmkvManager.getSelectServer()
+        currentConfig = guid?.let { MmkvManager.decodeServerConfig(it) }
+        startNetworkMonitor(service)
+        val connecting = service.getString(R.string.arman_connecting)
+        MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RUNNING, "")
+        MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_CONNECTING, connecting)
+        NotificationManager.setStatusLine(connecting)
+        chainStartJob = chainScope.launch {
+            try {
+                ArmanCoreManager.connect(service, ArmanCoreManager.Owner.DAEMON).getOrElse {
+                    throw StartFailure(it.message ?: service.getString(R.string.arman_error_chain_connect_failed))
+                }
+                if (!isActive || !chainSession) return@launch
+                // The probe covered the profile selected when the start began.
+                // Another selection, or the chain switched off meanwhile, is not
+                // what was probed: refuse rather than start it unprobed or direct.
+                if (sessionMode == ArmanCoreManager.Mode.CHAIN && MmkvManager.getSelectServer() != guid) {
+                    throw StartFailure(service.getString(R.string.arman_error_profile_changed_connecting))
+                }
+                if (ArmanCoreManager.mode() != sessionMode) {
+                    throw StartFailure(service.getString(R.string.arman_error_chain_switched_off_connecting))
+                }
+                val launched = launchCore(
+                    service,
+                    vpnInterface,
+                    goesOn = { chainSession && isActive },
+                )
+                chainConnecting = false
+                NotificationManager.setStatusLine(null)
+                if (!launched) {
+                    LogUtil.i(AppConfig.TAG, "StartCore-Manager: Arman chain start given up, the service was stopped while the configuration was built")
+                } else if (!isActive || !chainSession) {
+                    // Stopped while Xray was launching, past the goesOn check: the
+                    // stop already ran and saw no Xray to stop, so this launch is
+                    // undone here. No new start can be beside it (see
+                    // startCoreLoopCounted), so what runs is this attempt's.
+                    LogUtil.i(AppConfig.TAG, "StartCore-Manager: Arman chain start stopped while Xray was launching; stopping it again")
+                    try {
+                        coreController.stopLoop()
+                    } catch (e: Exception) {
+                        LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to stop the core a stopped chain start launched", e)
+                    }
+                    ArmanCoreManager.setOnProcessExit(null)
+                    ArmanCoreManager.stop(ArmanCoreManager.Owner.DAEMON)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                chainConnecting = false
+                NotificationManager.setStatusLine(null)
+                if (!chainSession) return@launch
+                chainSession = false
+                val message = e.message?.takeUnless { it.isBlank() } ?: e.javaClass.simpleName
+                LogUtil.e(AppConfig.TAG, "StartCore-Manager: Arman chain start failed: $message", e)
+                ArmanCoreManager.setOnProcessExit(null)
+                ArmanCoreManager.stop(ArmanCoreManager.Owner.DAEMON)
+                MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, userFacingReason(e).ifBlank { message })
+                NotificationManager.cancelNotification()
+                serviceControl?.get()?.let { control ->
+                    ContextCompat.getMainExecutor(service).execute {
+                        if (serviceControl?.get() === control) control.stopService()
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Stops the service once the Arman core is gone while a chain session runs or connects.
+     * Continuing would send the selected profile direct, so the whole service stops.
+     */
+    private fun onArmanExit() {
+        val control = serviceControl?.get() ?: return
+        val service = control.getService()
+        ContextCompat.getMainExecutor(service).execute {
+            if (armanExitHandled || !chainSession || serviceControl?.get() !== control) return@execute
+            armanExitHandled = true
+            LogUtil.e(
+                AppConfig.TAG,
+                "StartCore-Manager: Arman core exited while chained, stopping ${service.javaClass.simpleName}, guid=${MmkvManager.getSelectServer()}"
+            )
+            MessageHelper.sendMsg2UI(
+                service,
+                AppConfig.MSG_STATE_START_FAILURE,
+                ArmanCoreManager.state.value.error ?: service.getString(R.string.arman_error_core_exited_chain_stopped)
+            )
+            control.stopService()
+        }
     }
 
     /**
@@ -200,12 +332,30 @@ object CoreServiceManager {
         isReload: Boolean = false,
         goesOn: () -> Boolean = { true },
     ): Boolean {
-        val guid = MmkvManager.getSelectServer() ?: error("No server selected")
-        val config = MmkvManager.decodeServerConfig(guid) ?: error("Failed to decode server config")
+        val firefoxOnly = sessionMode == ArmanCoreManager.Mode.FIREFOX
+        val guid = MmkvManager.getSelectServer().orEmpty()
+        val config = guid.takeIf { it.isNotEmpty() }?.let { MmkvManager.decodeServerConfig(it) }
+            ?: if (firefoxOnly) {
+                // Firefox only needs no profile at all.
+                ProfileItem(configType = EConfigType.SOCKS, remarks = service.getString(R.string.arman_mode_firefox))
+            } else {
+                error("No server selected")
+            }
 
         LogUtil.i(AppConfig.TAG, "StartCore-Manager: Starting core loop for ${config.remarks}")
-        val result = CoreConfigManager.getV2rayConfig(service, guid)
-        LogUtil.d(AppConfig.TAG, result.content)
+        val result = if (firefoxOnly && guid.isEmpty()) {
+            CoreConfigManager.getFirefoxOnlyConfig(service)
+        } else {
+            CoreConfigManager.getV2rayConfig(service, guid)
+        }
+        // A chain configuration holds the Arman SOCKS credentials; it is never
+        // logged. The session flag counts beside the setting, which could have
+        // been switched off after this configuration was built.
+        if (chainSession || ArmanCoreManager.isFirefoxEnabled()) {
+            LogUtil.d(AppConfig.TAG, "Firefox VPN configuration built (content not logged)")
+        } else {
+            LogUtil.d(AppConfig.TAG, result.content)
+        }
         if (!result.status) {
             if (result.localizedError) throw StartFailure(result.errorMessage)
             error(result.errorMessage.ifBlank { "Failed to get V2Ray config" })
@@ -456,6 +606,15 @@ object CoreServiceManager {
         NotificationManager.cancelNotification()
         cancelAetherWarmUp()
         AetherCoreManager.stop()
+        // A chain session stops Xray first and Arman after it, so nothing dials the Arman
+        // listener as it goes; a chain start still connecting is cancelled and Arman stops.
+        val wasChain = chainSession
+        chainSession = false
+        sessionMode = ArmanCoreManager.Mode.OFF
+        chainConnecting = false
+        chainStartJob?.cancel()
+        chainStartJob = null
+        if (wasChain) ArmanCoreManager.setOnProcessExit(null)
 
         if (isRunning()) {
             CoroutineScope(Dispatchers.IO).launch {
@@ -463,8 +622,12 @@ object CoreServiceManager {
                     coreController.stopLoop()
                 } catch (e: Exception) {
                     LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to stop V2Ray loop", e)
+                } finally {
+                    if (wasChain) ArmanCoreManager.stop(ArmanCoreManager.Owner.DAEMON)
                 }
             }
+        } else if (wasChain) {
+            ArmanCoreManager.stop(ArmanCoreManager.Owner.DAEMON)
         }
 
         // Close existing browser dialer
@@ -540,6 +703,31 @@ object CoreServiceManager {
             LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload start...")
 
             coreController.stopLoop()
+            if (chainSession) {
+                // Only Xray restarts; Arman stays. It is told the network changed, then the
+                // chain is connected and probed again before Xray comes back, so a Mozilla
+                // tunnel the handover killed stops the service instead of leaking direct.
+                val guid = MmkvManager.getSelectServer()
+                ArmanCoreManager.onNetworkChanged()
+                runBlocking { ArmanCoreManager.connect(service, ArmanCoreManager.Owner.DAEMON) }.getOrElse {
+                    throw StartFailure(it.message ?: service.getString(R.string.arman_error_chain_reconnect_failed))
+                }
+                if (networkMonitor == null) {
+                    // Stopped while reconnecting, and no new start owns the cores:
+                    // the reconnect may have restarted Arman after the stop did.
+                    ArmanCoreManager.setOnProcessExit(null)
+                    ArmanCoreManager.stop(ArmanCoreManager.Owner.DAEMON)
+                    throw StartFailure(service.getString(R.string.arman_error_service_stopped_reconnecting))
+                }
+                if (networkMonitor === askedBy && sessionMode == ArmanCoreManager.Mode.CHAIN &&
+                    MmkvManager.getSelectServer() != guid
+                ) {
+                    throw StartFailure(service.getString(R.string.arman_error_profile_changed_reconnecting))
+                }
+                if (networkMonitor === askedBy && ArmanCoreManager.mode() != sessionMode) {
+                    throw StartFailure(service.getString(R.string.arman_error_chain_switched_off_reconnecting))
+                }
+            }
             if (launchCore(service, tunFd, isReload = true, goesOn = { ReloadOutcome.goesOn(askedBy = askedBy, current = networkMonitor) })) {
                 LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload finished")
             } else {
@@ -621,6 +809,18 @@ object CoreServiceManager {
                 } catch (e: Exception) {
                     LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to stop the core a stopped reload started", e)
                 }
+                // A chain reload may have reconnected Arman after the stop; Xray is
+                // down, so it goes too. The running state counts beside the
+                // setting, which could have been switched off meanwhile; a core
+                // this process reports running is this session's.
+                if (chainSession || ArmanCoreManager.isFirefoxEnabled() ||
+                    ArmanCoreManager.state.value.running
+                ) {
+                    chainSession = false
+                    sessionMode = ArmanCoreManager.Mode.OFF
+                    ArmanCoreManager.setOnProcessExit(null)
+                    ArmanCoreManager.stop(ArmanCoreManager.Owner.DAEMON)
+                }
                 CoreNativeManager.reconcileBrowserDialer("")
                 browserDialer?.stop()
                 browserDialer = null
@@ -673,6 +873,19 @@ object CoreServiceManager {
             MessageHelper.sendMsg2UI(service, AppConfig.MSG_MEASURE_DELAY_CANCEL, "", requestId)
             return
         }
+        // The current-server test measures through the running Xray, so in a
+        // chain session it stays inside the chain (and the remote-IP lookup
+        // goes through the local proxy inbound into the same chain). But if
+        // the chain setting and the running session disagree, measuring
+        // would probe outside the chain the user asked for: refuse clearly.
+        if (ArmanCoreManager.mode() != sessionMode) {
+            val refused = ConnectionTestResult(
+                delayMillis = -1L,
+                errorMessage = service.getString(R.string.arman_error_delay_test_chain_mismatch),
+            )
+            MessageHelper.sendMsg2UI(service, AppConfig.MSG_MEASURE_DELAY_RESULT, refused, requestId)
+            return
+        }
 
         connectionTestScope.coroutineContext.cancelChildren()
         connectionTestScope.launch {
@@ -689,19 +902,33 @@ object CoreServiceManager {
             var time = -1L
             var errorStr = ""
 
-            try {
-                time = coreController.measureDelay(SettingsManager.getDelayTestUrl())
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to measure delay", e)
-                errorStr = e.message?.substringAfter("\":").orEmpty()
-            }
-            if (time == -1L) {
-                ensureActive()
+            if (sessionMode != ArmanCoreManager.Mode.OFF) {
+                // Through the local SOCKS inbound into the running chain,
+                // with a budget the double hop can meet; the native test
+                // shares 12 s between two attempts and timed out.
+                time = SpeedtestManager.measureDelayThroughLocalProxy(SettingsManager.getDelayTestUrl())
+                if (time == -1L) {
+                    ensureActive()
+                    time = SpeedtestManager.measureDelayThroughLocalProxy(SettingsManager.getDelayTestUrl(true))
+                }
+                if (time == -1L) {
+                    errorStr = service.getString(R.string.arman_error_delay_test_failed)
+                }
+            } else {
                 try {
-                    time = coreController.measureDelay(SettingsManager.getDelayTestUrl(true))
+                    time = coreController.measureDelay(SettingsManager.getDelayTestUrl())
                 } catch (e: Exception) {
                     LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to measure delay", e)
                     errorStr = e.message?.substringAfter("\":").orEmpty()
+                }
+                if (time == -1L) {
+                    ensureActive()
+                    try {
+                        time = coreController.measureDelay(SettingsManager.getDelayTestUrl(true))
+                    } catch (e: Exception) {
+                        LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to measure delay", e)
+                        errorStr = e.message?.substringAfter("\":").orEmpty()
+                    }
                 }
             }
 
@@ -847,6 +1074,13 @@ object CoreServiceManager {
                     if (isOrderedBroadcast) resultCode = Activity.RESULT_OK
                     if (isServiceRunning()) {
                         MessageHelper.sendMsg2UI(serviceControl.getService(), AppConfig.MSG_STATE_RUNNING, "")
+                        if (chainConnecting) {
+                            MessageHelper.sendMsg2UI(
+                                serviceControl.getService(),
+                                AppConfig.MSG_STATE_CONNECTING,
+                                serviceControl.getService().getString(R.string.arman_connecting)
+                            )
+                        }
                         if (isAetherWarmingUp()) {
                             val service = serviceControl.getService()
                             MessageHelper.sendMsg2UI(
