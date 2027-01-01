@@ -50,6 +50,7 @@ import libv2ray.ProcessFinder
 import java.lang.ref.SoftReference
 import java.net.InetSocketAddress
 import java.util.UUID
+import kotlin.concurrent.thread
 
 object CoreServiceManager {
 
@@ -91,6 +92,8 @@ object CoreServiceManager {
     private var automaticFailoverFailureCount = 0
     private var automaticFailoverPreferredSuccessCount = 0
     private var automaticFailoverLastPreferredProbeAt = 0L
+    @Volatile
+    private var automaticFailoverProbeBatchId: String? = null
 
     /** Owns the Aether warm-up wait; cancelled on every start and stop so a stale wait cannot report. */
     private val aetherScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -564,6 +567,17 @@ object CoreServiceManager {
     private fun stopAutomaticFailover() {
         automaticFailoverJob?.cancel()
         automaticFailoverJob = null
+        val inFlightBatch = automaticFailoverProbeBatchId
+        automaticFailoverProbeBatchId = null
+        if (inFlightBatch != null) {
+            thread(name = "AutomaticFailoverCancel") {
+                try {
+                    CoreNativeManager.cancelOutboundDelays(inFlightBatch)
+                } catch (e: Exception) {
+                    LogUtil.e(AppConfig.TAG, "AutomaticFailover: failed to cancel profile probe", e)
+                }
+            }
+        }
         automaticFailoverScope.cancel()
         automaticFailoverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         automaticFailoverPreferredGuid = null
@@ -627,7 +641,7 @@ object CoreServiceManager {
             if (candidateSubscription != subscriptionId) continue
 
             val candidateDelay = try {
-                ProfileDelayTester.measure(service, candidateGuid, UUID.randomUUID().toString())
+                measureProfileForAutomaticFailover(service, candidateGuid)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -700,7 +714,7 @@ object CoreServiceManager {
         automaticFailoverLastPreferredProbeAt = now
 
         val preferredDelay = try {
-            ProfileDelayTester.measure(service, preferredGuid, UUID.randomUUID().toString())
+            measureProfileForAutomaticFailover(service, preferredGuid)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -733,6 +747,16 @@ object CoreServiceManager {
                     "AutomaticFailover: restored preferred profile $preferredGuid from $activeGuid",
                 )
             }
+        }
+    }
+
+    private suspend fun measureProfileForAutomaticFailover(service: Service, guid: String): Long {
+        val batch = UUID.randomUUID().toString()
+        automaticFailoverProbeBatchId = batch
+        return try {
+            ProfileDelayTester.measure(service, guid, batch)
+        } finally {
+            if (automaticFailoverProbeBatchId == batch) automaticFailoverProbeBatchId = null
         }
     }
 
