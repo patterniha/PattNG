@@ -26,6 +26,9 @@ V2rayNG/local.properties
 # and libarman.so by compile-arman.sh, which stages into V2rayNG/app/libs by default)
 /libs-arman/
 V2rayNG/app/libs
+# compile-arman.sh clones the pinned Arman core here and applies
+# patches/arman-embedded.patch before building.
+/.arman-core/
 
 # Ignore APK and AAR files
 *.apk

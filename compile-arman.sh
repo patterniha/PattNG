@@ -15,8 +15,13 @@ __base="$(basename ${__file} .sh)"
 # library so the installer extracts it next to the other cores with
 # execute permission (useLegacyPackaging is already on).
 #
-# The Arman sources are a sibling checkout by default; point
-# ARMAN_CORE_DIR at another core folder to build from there. The output
+# Self-contained by default: the script clones armanlife/arman-vpn-client
+# at the pinned commit below into .arman-core/, applies
+# patches/arman-embedded.patch (the embedded-mode changes this feature
+# needs, kept in this repository so the PR builds on its own), and builds
+# from there. Point ARMAN_CORE_DIR at an existing core folder to build
+# from that checkout instead; it is then used as-is and must already carry
+# the embedded changes. The output
 # lands in V2rayNG/app/libs/<abi>/libarman.so, the jniLibs folder the app
 # packages (sourceSets main jniLibs "libs" in V2rayNG/app/build.gradle.kts);
 # set ARMAN_LIBS_DIR to stage it elsewhere instead, the way compile-aether.sh
@@ -35,10 +40,40 @@ if ! command -v go >/dev/null 2>&1; then
   exit 1
 fi
 
-CORE_DIR="${ARMAN_CORE_DIR:-$__dir/../arman-vpn-client/core}"
+# The upstream Arman commit patches/arman-embedded.patch applies to.
+ARMAN_PINNED_COMMIT="dd90ff99e4e2aa3006154ef12a37e58cc0629689"
+ARMAN_REPO_URL="${ARMAN_REPO_URL:-https://github.com/armanlife/arman-vpn-client.git}"
+ARMAN_PATCH="$__dir/patches/arman-embedded.patch"
+
+if [[ -n "${ARMAN_CORE_DIR:-}" ]]; then
+  CORE_DIR="$ARMAN_CORE_DIR"
+else
+  if ! command -v git >/dev/null 2>&1; then
+    echo "git: git not found. install git, or set ARMAN_CORE_DIR to a prepared core folder"
+    exit 1
+  fi
+  if [[ ! -f "$ARMAN_PATCH" ]]; then
+    echo "embedded patch not found at $ARMAN_PATCH"
+    exit 1
+  fi
+  # Script-owned work tree: reset to the pinned commit and re-apply the
+  # patch on every run, so the build is reproducible and a stale or
+  # half-patched tree cannot leak into the binary.
+  WORK_DIR="${ARMAN_WORK_DIR:-$__dir/.arman-core}"
+  if [[ ! -d "$WORK_DIR/.git" ]]; then
+    echo "[arman] cloning $ARMAN_REPO_URL"
+    git clone --quiet "$ARMAN_REPO_URL" "$WORK_DIR"
+  fi
+  git -C "$WORK_DIR" fetch --quiet origin "$ARMAN_PINNED_COMMIT" || \
+    git -C "$WORK_DIR" fetch --quiet origin
+  git -C "$WORK_DIR" checkout --quiet --force "$ARMAN_PINNED_COMMIT"
+  git -C "$WORK_DIR" clean -fdq
+  echo "[arman] applying patches/arman-embedded.patch on $ARMAN_PINNED_COMMIT"
+  git -C "$WORK_DIR" apply "$ARMAN_PATCH"
+  CORE_DIR="$WORK_DIR/core"
+fi
 if [[ ! -f "$CORE_DIR/go.mod" || ! -f "$CORE_DIR/cmd/arman-vpn-core/main.go" ]]; then
   echo "Arman core sources not found at $CORE_DIR"
-  echo "clone arman-vpn-client beside this repository, or set ARMAN_CORE_DIR to its core folder"
   exit 1
 fi
 # Absolute from here: the build runs with go build -C, which would resolve a
