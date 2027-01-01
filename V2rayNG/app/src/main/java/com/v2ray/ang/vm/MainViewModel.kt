@@ -11,6 +11,7 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import com.v2ray.ang.AngApplication
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
+import com.v2ray.ang.core.ArmanCoreManager
 import com.v2ray.ang.dto.ConnectionTestResult
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
@@ -1029,6 +1030,9 @@ class MainViewModel(
 
     fun testAllRealPing(onlyTcp: Boolean = false) {
         cancelAllPing()
+        // In Firefox/chain mode the batch measures through Mozilla: the
+        // test worker connects the core first and each profile dials its
+        // server through it, never direct.
         val groupId = uiState.value.selectedGroupId
         val servers = currentServers()
         if (servers.isEmpty()) {

@@ -149,6 +149,15 @@
         <activity
             android:name=".ui.mobile.SettingsActivity"
             android:exported="false" />
+        <activity
+            android:name=".ui.mobile.FirefoxVpnActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.mobile.ArmanSignInActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|density|fontScale"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="stateUnchanged|adjustResize" />
 
         <activity
             android:name=".ui.tv.settings.TvSettingsActivity"

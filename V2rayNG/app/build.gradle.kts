@@ -170,6 +170,8 @@ dependencies {
     // AndroidX Core Libraries
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
+    // ProxyController/WebMessageListener for the Arman/Mozilla sign-in WebView
+    implementation(libs.androidx.webkit)
 
     // Compose Libraries
     implementation(platform(libs.androidx.compose.bom))

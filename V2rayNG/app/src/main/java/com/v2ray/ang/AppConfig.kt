@@ -65,6 +65,16 @@ object AppConfig {
     /** PattNG: the loopback port every Aether core listens on, whatever its profile; see SettingsManager.getAetherListenPort. */
     const val PREF_AETHER_LISTEN_PORT = "pref_aether_listen_port"
 
+    /** PattNG: chain the selected profile through the embedded Arman (Mozilla) core; see ArmanCoreManager. */
+    const val PREF_ARMAN_CHAIN_ENABLED = "pref_arman_chain_enabled"
+
+    /** PattNG: Firefox VPN mode: off, firefox (Mozilla only), or chain; see ArmanCoreManager.Mode. */
+    const val PREF_FIREFOX_MODE = "pref_firefox_mode"
+    const val PREF_FIREFOX_ENABLED = "pref_firefox_vpn_enabled"
+
+    /** PattNG: the chosen Mozilla location: a country code, "fastest", or "" for recommended. */
+    const val PREF_FIREFOX_COUNTRY = "pref_firefox_country"
+
     /** PattNG: the settings of the page that gets new WARP keys, which no profile shares; see AetherKeysSettings. */
     const val PREF_AETHER_KEYS_KIND = "pref_aether_keys_kind"
     const val PREF_AETHER_KEYS_ENROLL_ADDRESS = "pref_aether_keys_enroll_address"
@@ -145,6 +155,9 @@ object AppConfig {
     /** PattNG: the inbound the Aether core dials out through, and the outbound its traffic leaves Xray by. */
     const val TAG_SECONDARY_SOCKS = "secondary-socks"
     const val TAG_EXIT_NODE = "exit-node"
+
+    /** PattNG: the SOCKS outbound to the embedded Arman core, the selected profile's dialerProxy in chain mode. */
+    const val TAG_ARMAN_CHAIN = "arman-chain"
 
     /** Network-related constants. */
     const val UPLINK = "uplink"

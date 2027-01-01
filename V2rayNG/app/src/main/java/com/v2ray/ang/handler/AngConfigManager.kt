@@ -141,9 +141,16 @@ object AngConfigManager {
     fun shareFullContent2Clipboard(context: Context, guid: String?): Int {
         try {
             if (guid == null) return -1
-            val result = CoreConfigManager.getV2rayConfig(context, guid)
+            // For export, so a chain configuration is built with a
+            // placeholder Arman endpoint instead of the running core's
+            // random SOCKS credential; masked again here as a second guard,
+            // so neither that credential nor a dashboard token can reach
+            // the clipboard (or a file written from it).
+            val result = CoreConfigManager.getV2rayConfig(context, guid, forExport = true)
             if (result.status) {
-                Utils.setClipboard(context, result.content)
+                val masked = CoreConfigManager.maskArmanSecretsForExport(result.content)
+                if (masked.isEmpty()) return -1
+                Utils.setClipboard(context, masked)
             } else {
                 return -1
             }

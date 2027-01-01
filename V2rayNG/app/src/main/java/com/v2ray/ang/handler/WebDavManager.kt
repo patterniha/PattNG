@@ -1,6 +1,7 @@
 package com.v2ray.ang.handler
 
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.core.ArmanCoreManager
 import com.v2ray.ang.dto.entities.WebDavConfig
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +19,18 @@ import java.util.concurrent.TimeUnit
 object WebDavManager {
     private var cfg: WebDavConfig? = null
     private var client: OkHttpClient? = null
+
+    /**
+     * WebDAV dials the backup server directly, outside the Arman chain.
+     * In chain mode every transfer is refused here as well as in the UI,
+     * so a future caller cannot leak traffic (or the backup credentials)
+     * outside the chain.
+     */
+    private fun refusedInChainMode(operation: String): Boolean {
+        if (!ArmanCoreManager.isFirefoxEnabled()) return false
+        LogUtil.w(AppConfig.TAG, "WebDAV $operation refused in Firefox VPN mode")
+        return true
+    }
 
     /**
      * Initialize the WebDAV manager with a configuration and build an OkHttp client.
@@ -44,6 +57,7 @@ object WebDavManager {
      * @return true if upload succeeded (HTTP 2xx), false otherwise.
      */
     suspend fun uploadFile(localFile: File, remoteFileName: String): Boolean = withContext(Dispatchers.IO) {
+        if (refusedInChainMode("upload")) return@withContext false
         val remote = buildRemoteUrl(remoteFileName)
         try {
             val cl = client ?: return@withContext false
@@ -87,6 +101,7 @@ object WebDavManager {
      * @return true if download and write succeeded, false otherwise.
      */
     suspend fun downloadFile(remoteFileName: String, destFile: File): Boolean = withContext(Dispatchers.IO) {
+        if (refusedInChainMode("download")) return@withContext false
         val remote = buildRemoteUrl(remoteFileName)
         try {
             val cl = client ?: return@withContext false
@@ -156,6 +171,7 @@ object WebDavManager {
      * @param dirUrl Absolute URL to the directory that should exist (e.g. https://.../backups)
      */
     private fun ensureRemoteDirs(dirUrl: String) {
+        if (refusedInChainMode("MKCOL")) return
         try {
             val cl = client ?: return
             val url = URL(dirUrl)

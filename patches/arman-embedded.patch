@@ -1,0 +1,2177 @@
+diff --git a/core/cmd/arman-vpn-core/embedded.go b/core/cmd/arman-vpn-core/embedded.go
+new file mode 100644
+index 0000000..a22e653
+--- /dev/null
++++ b/core/cmd/arman-vpn-core/embedded.go
+@@ -0,0 +1,29 @@
++package main
++
++import (
++	"os"
++	"time"
++
++	"github.com/armanlife/arman-vpn-client/core/internal/logx"
++)
++
++// applyTimeZoneEnv sets the process's local time from the TZ environment
++// variable, an IANA zone name (Asia/Tehran) the parent app passes when
++// it starts the embedded core. Go on Android does not read the phone's
++// time zone and keeps UTC, so without it a day (the data usage, the
++// logs) would start at UTC midnight; the gomobile core is told the zone
++// the same way (mobile.SetTimeZone). An unset or unknown TZ leaves the
++// local time as it is.
++func applyTimeZoneEnv() {
++	name := os.Getenv("TZ")
++	if name == "" {
++		return
++	}
++	loc, err := time.LoadLocation(name)
++	if err != nil {
++		logx.Warn("embedded: TZ %q is not a known time zone; keeping %s", name, time.Local)
++		return
++	}
++	time.Local = loc
++	logx.Info("embedded: time zone %s", name)
++}
+diff --git a/core/cmd/arman-vpn-core/embedded_android.go b/core/cmd/arman-vpn-core/embedded_android.go
+new file mode 100644
+index 0000000..45f0dd2
+--- /dev/null
++++ b/core/cmd/arman-vpn-core/embedded_android.go
+@@ -0,0 +1,41 @@
++//go:build android
++
++package main
++
++import (
++	"os"
++	"path/filepath"
++	// The embedded core is told the phone's zone by name (TZ), and
++	// Android's own time zone data is not in a form Go reads from a
++	// separate process, so the database travels with the binary.
++	_ "time/tzdata"
++
++	"github.com/armanlife/arman-vpn-client/core/internal/androidroots"
++	"github.com/armanlife/arman-vpn-client/core/internal/logx"
++	"github.com/armanlife/arman-vpn-client/core/internal/warp"
++)
++
++// prepareEmbeddedPlatform sets up what a separate process on Android
++// needs before the daemon makes its first TLS connection: the roots
++// Android trusts (internal/androidroots, as core/mobile does in
++// process), the local time zone the parent app passed in TZ, and the
++// WARP engine beside this core in the parent app's native library
++// folder (libaether.so, as core/mobile's SetWarpEngine is told): WARP
++// is the way to Mozilla on a network that blocks its servers, and
++// without the engine the sign-in page itself cannot load there.
++func prepareEmbeddedPlatform(dataDir string) error {
++	if err := androidroots.Use(dataDir); err != nil {
++		return err
++	}
++	applyTimeZoneEnv()
++	if exe, err := os.Executable(); err == nil {
++		engine := filepath.Join(filepath.Dir(exe), "libaether.so")
++		if info, err := os.Stat(engine); err == nil && !info.IsDir() {
++			warp.SetBinary(engine)
++			logx.Info("embedded: WARP engine %s", engine)
++		} else {
++			logx.Warn("embedded: no WARP engine beside the core (%s); Mozilla must answer directly", engine)
++		}
++	}
++	return nil
++}
+diff --git a/core/cmd/arman-vpn-core/embedded_other.go b/core/cmd/arman-vpn-core/embedded_other.go
+new file mode 100644
+index 0000000..b5555e6
+--- /dev/null
++++ b/core/cmd/arman-vpn-core/embedded_other.go
+@@ -0,0 +1,11 @@
++//go:build !android
++
++package main
++
++// prepareEmbeddedPlatform off Android: the system roots are Go's own,
++// and only the time zone the parent app passed in TZ applies (for
++// running the embedded mode on a computer while developing).
++func prepareEmbeddedPlatform(string) error {
++	applyTimeZoneEnv()
++	return nil
++}
+diff --git a/core/cmd/arman-vpn-core/main.go b/core/cmd/arman-vpn-core/main.go
+index 1d044c2..8d25dab 100644
+--- a/core/cmd/arman-vpn-core/main.go
++++ b/core/cmd/arman-vpn-core/main.go
+@@ -26,6 +26,7 @@ func main() {
+ 		fmt.Fprintln(out, "Usage: arman-vpn-core [-data-dir DIR] [-plain] [-verbose]")
+ 		fmt.Fprintln(out, "       arman-vpn-core -tray [-data-dir DIR]")
+ 		fmt.Fprintln(out, "       arman-vpn-core -app [-data-dir DIR] [-verbose]   (started by the desktop app)")
++		fmt.Fprintln(out, "       arman-vpn-core -app -embedded -data-dir DIR   (started by a parent app embedding the core)")
+ 		fmt.Fprintln(out, "       arman-vpn-core -update -data-dir DIR   (a copy started by the app's core, to install an update)")
+ 		fmt.Fprintln(out, "       arman-vpn-core -add-account | -list-accounts | -panel [-data-dir DIR]")
+ 		fmt.Fprintln(out, "       arman-vpn-core -setup-server USERNAME [-data-dir DIR]   (install.sh, new Linux servers)")
+@@ -43,6 +44,16 @@ func main() {
+ 		fmt.Fprintln(out, "the data folder, 4 when another program holds the dashboard address. On a")
+ 		fmt.Fprintln(out, "failure the first line on the standard error is \"app-error: <code> <detail>\".")
+ 		fmt.Fprintln(out)
++		fmt.Fprintln(out, "-embedded, with -app, runs the service for a parent app that chains its own")
++		fmt.Fprintln(out, "proxy client through this core: routing, WARP, the upstream proxy, the API")
++		fmt.Fprintln(out, "relays, the system proxy, and the TUN mode are forced off, the listeners are")
++		fmt.Fprintln(out, "loopback only, and proxy.username/password must be set. Once the dashboard")
++		fmt.Fprintln(out, "and the SOCKS listener are bound, one line is printed to the standard output:")
++		fmt.Fprintln(out, "ARMAN_EMBEDDED_READY {\"dashboard\":\"127.0.0.1:PORT\",\"socks\":\"127.0.0.1:PORT\"}")
++		fmt.Fprintln(out, "The dashboard answers only the local token (local-api.token in the data")
++		fmt.Fprintln(out, "folder); the SOCKS login is proxy.username/password. TZ may name the time")
++		fmt.Fprintln(out, "zone (Asia/Tehran). Stops and exit statuses are -app's.")
++		fmt.Fprintln(out)
+ 		flag.PrintDefaults()
+ 	}
+ 	dataDir := flag.String("data-dir", "", "Data folder (default: the desktop app's folder when the core sits beside arman-vpn(.exe), else the \"user-data\" folder next to the executable)")
+@@ -53,6 +64,7 @@ func main() {
+ 	setupServer := flag.String("setup-server", "", "Open the dashboard and the proxy to the network (the dashboard login for USERNAME, \"-\" for a random one, and a random proxy login, each with a random password), print the logins, then exit (install.sh runs it on a new server)")
+ 	tray := flag.Bool("tray", false, "Show the tray icon; runs the service in-process unless one is already running")
+ 	app := flag.Bool("app", false, "Run the service for the desktop app (no tray icon or status screen); stops when standard input ends")
++	embedded := flag.Bool("embedded", false, "With -app: run for a parent app embedding the core (routing, upstream proxy, relays, system proxy, and TUN forced off; WARP only as the way to Mozilla; prints one ARMAN_EMBEDDED_READY line to standard output)")
+ 	applyUpdate := flag.Bool("update", false, "Install the desktop app's downloaded update (the app's core starts a copy of itself with it; the log goes to the log file)")
+ 	showVersion := flag.Bool("version", false, "Print the version and exit")
+ 	plain := flag.Bool("plain", false, "Print the log instead of the status screen")
+@@ -84,6 +96,7 @@ func main() {
+ 		setupServer:  *setupServer,
+ 		tray:         *tray,
+ 		app:          *app,
++		embedded:     *embedded,
+ 		update:       *applyUpdate,
+ 		plain:        *plain,
+ 		verbose:      *verbose,
+@@ -108,6 +121,7 @@ type commandOptions struct {
+ 	setupServer  string
+ 	tray         bool
+ 	app          bool
++	embedded     bool
+ 	update       bool
+ 	plain        bool
+ 	verbose      bool
+@@ -128,6 +142,15 @@ func runCommand(opts commandOptions) error {
+ 	if opts.app && opts.plain {
+ 		return errors.New("-plain applies to the terminal; -app logs to the log file only")
+ 	}
++	if opts.embedded && !opts.app {
++		return errors.New("-embedded runs with -app: arman-vpn-core -app -embedded -data-dir DIR")
++	}
++	if opts.embedded && strings.TrimSpace(opts.dataDir) == "" {
++		// The parent app owns the data folder (its config, accounts,
++		// and token are there): never guess one beside the executable,
++		// which on a phone is the app's read-only native library folder.
++		return errors.New("-embedded needs -data-dir DIR: arman-vpn-core -app -embedded -data-dir DIR")
++	}
+ 	paths, err := service.ResolveDataPaths(opts.dataDir)
+ 	if err != nil {
+ 		return err
+@@ -155,12 +178,20 @@ func runCommand(opts commandOptions) error {
+ 		}
+ 		// Standard output and error are pipes the app may never read; a
+ 		// full pipe would block logging, so the log goes to the file only.
++		// In embedded mode the one ready line is the only standard
++		// output, so the log must stay off it too.
+ 		logx.EnableFile(paths.LogDir, false)
+ 		if desktop.StartedWithOwnConsole() {
+ 			// Windows opened a console window for this process (a GUI
+ 			// parent); the app is the window.
+ 			desktop.DetachConsole()
+ 		}
++		if opts.embedded {
++			if err := prepareEmbeddedPlatform(paths.Dir); err != nil {
++				return err
++			}
++			return desktop.RunEmbedded(paths, opts.verbose)
++		}
+ 		return desktop.RunApp(paths, opts.verbose)
+ 	case opts.tray:
+ 		if desktop.StartedWithOwnConsole() {
+diff --git a/core/cmd/arman-vpn-core/main_test.go b/core/cmd/arman-vpn-core/main_test.go
+index a1bad7d..31a3b84 100644
+--- a/core/cmd/arman-vpn-core/main_test.go
++++ b/core/cmd/arman-vpn-core/main_test.go
+@@ -22,4 +22,10 @@ func TestAppModeIsExclusive(t *testing.T) {
+ 	if err := runCommand(commandOptions{app: true, plain: true}); err == nil || !strings.Contains(err.Error(), "-plain") {
+ 		t.Errorf("-app -plain: got %v", err)
+ 	}
++	if err := runCommand(commandOptions{embedded: true}); err == nil || !strings.Contains(err.Error(), "-embedded") {
++		t.Errorf("-embedded without -app: got %v", err)
++	}
++	if err := runCommand(commandOptions{app: true, embedded: true}); err == nil || !strings.Contains(err.Error(), "-data-dir") {
++		t.Errorf("-app -embedded without -data-dir: got %v", err)
++	}
+ }
+diff --git a/core/internal/androidroots/androidroots.go b/core/internal/androidroots/androidroots.go
+new file mode 100644
+index 0000000..02f5d13
+--- /dev/null
++++ b/core/internal/androidroots/androidroots.go
+@@ -0,0 +1,64 @@
++// Package androidroots points Go's certificate verification at the
++// roots Android trusts, for a core that runs as its own process on
++// Android (the embedded mode). The gomobile core does the same in
++// core/mobile (roots.go); the two share the extra roots file's contents
++// and must be kept in sync until they are unified.
++package androidroots
++
++import (
++	_ "embed"
++	"os"
++	"path/filepath"
++	"runtime"
++	"strings"
++)
++
++// extraRoots are root CAs the upstream servers chain to (GlobalSign Root
++// R46 and E46) that older Android system stores lack. Taken from the
++// Windows root store; their SHA-1 fingerprints match Android's own copies.
++// The same file as core/mobile/extra-roots.pem.
++//
++//go:embed extra-roots.pem
++var extraRoots []byte
++
++const (
++	// Android's updatable store (Android 10+), which Android itself uses
++	// in place of the system one when present. Go reads only the latter.
++	apexCerts   = "/apex/com.android.conscrypt/cacerts"
++	systemCerts = "/system/etc/security/cacerts"
++	userCerts   = "/data/misc/keychain/certs-added"
++)
++
++// Use points Go's certificate verification at the roots Android trusts
++// plus extraRoots, through SSL_CERT_DIR and SSL_CERT_FILE, writing the
++// extra roots into dataDir. Go reads them once, at the first
++// verification, so this runs before the daemon starts. It does nothing
++// off Android.
++func Use(dataDir string) error {
++	if runtime.GOOS != "android" {
++		return nil
++	}
++	if err := os.MkdirAll(dataDir, 0o700); err != nil {
++		return err
++	}
++	file := filepath.Join(dataDir, "extra-roots.pem")
++	if err := os.WriteFile(file, extraRoots, 0o600); err != nil {
++		return err
++	}
++	_, err := os.Stat(apexCerts)
++	if err := os.Setenv("SSL_CERT_DIR", certDirs(err == nil)); err != nil {
++		return err
++	}
++	return os.Setenv("SSL_CERT_FILE", file)
++}
++
++// certDirs lists the directories Android trusts, as SSL_CERT_DIR wants
++// them: the updatable store when it exists, else the system one, and the
++// roots the user added.
++func certDirs(apex bool) string {
++	store := systemCerts
++	if apex {
++		store = apexCerts
++	}
++	return strings.Join([]string{store, userCerts}, ":")
++}
+diff --git a/core/internal/androidroots/extra-roots.pem b/core/internal/androidroots/extra-roots.pem
+new file mode 100644
+index 0000000..668076c
+--- /dev/null
++++ b/core/internal/androidroots/extra-roots.pem
+@@ -0,0 +1,43 @@
++# CN=GlobalSign Root R46, O=GlobalSign nv-sa, C=BE
++# SHA-1 53A2B04BCA6BD645E6398A8EC40DD2BF77C3A290, valid until 2046-03-20
++-----BEGIN CERTIFICATE-----
++MIIFWjCCA0KgAwIBAgISEdK7udcjGJ5AXwqdLdDfJWfRMA0GCSqGSIb3DQEBDAUAMEYxCzAJBgNV
++BAYTAkJFMRkwFwYDVQQKExBHbG9iYWxTaWduIG52LXNhMRwwGgYDVQQDExNHbG9iYWxTaWduIFJv
++b3QgUjQ2MB4XDTE5MDMyMDAwMDAwMFoXDTQ2MDMyMDAwMDAwMFowRjELMAkGA1UEBhMCQkUxGTAX
++BgNVBAoTEEdsb2JhbFNpZ24gbnYtc2ExHDAaBgNVBAMTE0dsb2JhbFNpZ24gUm9vdCBSNDYwggIi
++MA0GCSqGSIb3DQEBAQUAA4ICDwAwggIKAoICAQCsrHQy6LNl5brtQyYdpokNRbopiLKkHWPd08Es
++CVeJOaFV6Wc0dwxu5FUdUiXSE2te4R2pt32JMl8Nnp8semNgQB+msLZ4j5lUlghYruQGvGIFAha/
++r6gjA7aUD7xubMLL1aa7DOn2wQL7Id5m3RerdELv8HQvJfTqa1VbkNud316HCkD7rRlr+/fKYIje
++2sGP1q7Vf9Q8g+7XFkyDRTNrJ9CG0Bwta/OrffGFqfUo0q3v84RLHIf8E6M6cqJaESvWJ3En7YEt
++bWaBkoe0G1h6zD8K+kZPTXhc+CtI4wSEy132tGqzZfxCnlEmIyDLPRT5ge1lFgBPGmSXZgjPjHvj
++K8Cd+RTyG/FWaha/LIWFzXg4mutCagI0GIMXTpRW+LaCtfOW3T3zvn8gdz57GSNrLNRyc0NXfeD4
++12lPFzYE+cCQYDdF3uYM2HSNrpyibXRdQr4G9dlkbgIQrImwTDsHTUB+JMWKmIJ5jqSngiCNI/on
++ccnfxkF0oE32kRbcRoxfKWMxWXEM2G/CtjJ9++ZdU6Z+Ffy7dXxd7Pj2Fxzsx2sZy/N78CsHpdls
++eVR2bJ0cpm4O6XkMqCNqo98bMDGfsVR7/mrLZqrcZdCinkqaByFrgY/bxFn63iLABJzjqls2k+g9
++vXqhnQt2sQvHnf3PmKgGwvgqo6GDoLclcqUC4wIDAQABo0IwQDAOBgNVHQ8BAf8EBAMCAYYwDwYD
++VR0TAQH/BAUwAwEB/zAdBgNVHQ4EFgQUA1yrc4GHqMywptWU4jaWSf8FmSwwDQYJKoZIhvcNAQEM
++BQADggIBAHx47PYCLLtbfpIrXTncvtgdokIzTfnvpCo7RGkerNlFo048p9gkUbJUHJNOxO97k4Vg
++JuoJSOD1u8fpaNK7ajFxzHmuEajwmf3lH7wvqMxX63bEIaZHU1VNaL8FpO7XJqti2kM3S+LGteWy
++gxk6x9PbTZ4IevPuzz5i+6zoYMzRx6Fcg0XERczzF2sUyQQCPtIkpnnpHs6i58FZFZ8d4kuaPp92
++CC1r2LpXFNqD6v6MVenQTqnMdzGxRBF6XLE+0xRFFRhiJBPSy03OXIPBNvIQtQ6IbbjhVp+J3pZm
++OUdkLG5NrmJ7v2B0GbhWrJKsFjLtrWhV/pi60zTe9Mlhww6G9kuEYO4Ne7UyWHmRVSyBQ7N0H3qq
++JZ4d16GLuc1CLgSkZoNNiTW2bKg2SnkheCLQQrzRQDGQob4Ez8pn7fXwgNNgyYMqIgXQBztSvwye
++qiv5u+YfjyW6hY0XHgL+XVAEV8/+LbzvXMAaq7afJMbfc2hIkCwU9D9SGuTSyxTDYWnP4vkYxboz
++nxSjBF25cfe1lNj2M8FawTSLfJvdkzrnE6JwYZ+vj+vYxXX4M2bUdGc6N3ec592kD3ZDZopD8p/7
++DEJ4Y9HiD2971KE9dJeFt0g5QdYg/NA6s/rob8SKunE3vouXsXgxT7PntgMTzlSdriVZzH81Xwj3
++QEUxeCp6
++-----END CERTIFICATE-----
++# CN=GlobalSign Root E46, O=GlobalSign nv-sa, C=BE
++# SHA-1 39B46CD5FE8006EBE22F4ABB0833A0AFDBB9DD84, valid until 2046-03-20
++-----BEGIN CERTIFICATE-----
++MIICCzCCAZGgAwIBAgISEdK7ujNu1LzmJGjFDYQdmOhDMAoGCCqGSM49BAMDMEYxCzAJBgNVBAYT
++AkJFMRkwFwYDVQQKExBHbG9iYWxTaWduIG52LXNhMRwwGgYDVQQDExNHbG9iYWxTaWduIFJvb3Qg
++RTQ2MB4XDTE5MDMyMDAwMDAwMFoXDTQ2MDMyMDAwMDAwMFowRjELMAkGA1UEBhMCQkUxGTAXBgNV
++BAoTEEdsb2JhbFNpZ24gbnYtc2ExHDAaBgNVBAMTE0dsb2JhbFNpZ24gUm9vdCBFNDYwdjAQBgcq
++hkjOPQIBBgUrgQQAIgNiAAScDrHPt+ieUnd1NPqlRqetMhkytAepJ8qUuwzSChDH2omwlwxwEwkB
++jtjqR+q+soArzfwoDdusvKSGN+1wCAB16pMLey5SnCNoIwZD7JIvU4Tb+0cUB+hflGddyXqBPCCj
++QjBAMA4GA1UdDwEB/wQEAwIBhjAPBgNVHRMBAf8EBTADAQH/MB0GA1UdDgQWBBQxCpCPtsad0kRL
++gLWi5h+xEk8blTAKBggqhkjOPQQDAwNoADBlAjEA31SQ7Zvvi5QCkxeCmb6zniz2C5GMn0oUsfZk
++vLtoURMMA/cVi4RguYv/Uo7njLwcAjA8+RHUjE7AwWHCFUyqqx0LMV87HOIAl0Qx5v5zli/altP+
++CAezNIm8BZ/3Hobui3A=
++-----END CERTIFICATE-----
+diff --git a/core/internal/config/config.go b/core/internal/config/config.go
+index 7240dfd..a169738 100644
+--- a/core/internal/config/config.go
++++ b/core/internal/config/config.go
+@@ -294,6 +294,13 @@ type Proxy struct {
+ 	// settings requests that still carry it load; it is cleared on load
+ 	// and not written back.
+ 	AllowLocked bool `json:"allow_locked,omitempty"`
++	// EmbeddedGeneral, in embedded mode only, serves the parent app's
++	// general traffic (its Firefox-only mode) instead of only its chained
++	// server: Mozilla's ports through Mozilla, the other ports through
++	// WARP while WARP carries the connections, and nothing direct. The
++	// parent writes it before each start; outside embedded mode it does
++	// nothing.
++	EmbeddedGeneral bool `json:"embedded_general,omitempty"`
+ }
+ 
+ // Accounts configures multi-account failover.
+diff --git a/core/internal/config/embedded.go b/core/internal/config/embedded.go
+new file mode 100644
+index 0000000..8f48c9c
+--- /dev/null
++++ b/core/internal/config/embedded.go
+@@ -0,0 +1,125 @@
++package config
++
++import (
++	"errors"
++	"fmt"
++	"net"
++	"strconv"
++	"strings"
++
++	"github.com/armanlife/arman-vpn-client/core/internal/guardian"
++	"github.com/armanlife/arman-vpn-client/core/internal/hellosplit"
++)
++
++// SanitizeEmbedded forces the settings of the embedded mode (-app
++// -embedded: the core run as a child process by another app, which sends
++// its own proxy client's connections through this core's SOCKS listener on
++// to its chosen server, so the traffic leaves Mozilla and then that
++// server). The parent app writes config.json before starting the core,
++// but nothing in the file may widen what the embedded core does, so the
++// values below are forced after every load and after every settings
++// update, whatever the file or the dashboard API says:
++//
++//   - routing off: no destination goes directly or through WARP by rule;
++//   - WARP only as the way to Mozilla (warp_enabled on, as by default;
++//     warp_only, warp_always, and routing.warp_other_ports off): on a
++//     network that blocks Mozilla's servers the core reaches them
++//     through WARP, exactly as the standalone app does, but chained
++//     traffic still leaves through Mozilla alone (the strict SOCKS
++//     rule) and a port Mozilla does not carry is refused, never sent
++//     through WARP instead;
++//   - the upstream proxy off, but the API relays (personal and shared)
++//     on, as by default: they carry only control-plane requests (FxA,
++//     Guardian, the server list) when Mozilla's own endpoints are
++//     blocked or answer 451, exactly as in the standalone app, and
++//     never the chained traffic. Turning them off was an embedded
++//     deviation with no chain or fail-closed reason, and on an operator
++//     that blocks the control plane it left the core unable to renew
++//     its proxy pass while the standalone app worked;
++//   - network.hello_split "auto", as by default: the ClientHello of
++//     the connections to Mozilla is split where the network filters by
++//     server name, as in the standalone app;
++//   - the system proxy and the TUN mode off (system_proxy.mode "clear"):
++//     the parent app owns the device's traffic;
++//   - proxy.idle_sleep 0: the session stays up while the parent uses it;
++//   - the proxy and the dashboard listen on loopback only, whatever host
++//     the file names (the port is kept), and the dashboard stays enabled:
++//     the parent reaches the service only through its API, with the
++//     local token, so a dashboard login in the file is cleared;
++//   - the control plane cannot be redirected: guardian_endpoint is
++//     Mozilla's own, network.edge is cleared (Mozilla's servers are
++//     reached at the addresses their names resolve to), and the core's
++//     own DNS lookups use the default DoH servers with the system
++//     resolver as fallback, as by default: where the DoH servers are
++//     blocked the sign-in proxy and the control plane still resolve
++//     Mozilla's names (a block-page answer is only used when the DoH
++//     servers fail, package resolver);
++//   - verbose logging is off: it names CONNECT destinations, which in
++//     embedded mode are the parent app's chosen servers.
++//
++// The SOCKS login is the one thing the parent must supply: without both
++// proxy.username and proxy.password the embedded core refuses to start,
++// since every app on the device can reach a loopback listener and an
++// unauthenticated one would be an open proxy into the parent's chain.
++//
++// Apart from guardian_endpoint, network.edge and the DNS servers above,
++// only the switches are forced. Addresses and rules the user set (an
++// upstream proxy, a relay, routing lists) stay in the config, turned off,
++// so a data folder shared with a non-embedded run keeps them.
++func (c *Config) SanitizeEmbedded() error {
++	if strings.TrimSpace(c.Proxy.Username) == "" || strings.TrimSpace(c.Proxy.Password) == "" {
++		return errors.New("embedded mode needs proxy.username and proxy.password: the SOCKS listener is never run without authentication")
++	}
++	proxyListen, err := loopbackListen("proxy.listen", c.Proxy.Listen)
++	if err != nil {
++		return err
++	}
++	dashboardListen, err := loopbackListen("dashboard.listen", c.Dashboard.Listen)
++	if err != nil {
++		return err
++	}
++	c.Proxy.Listen = proxyListen
++	c.Proxy.IdleSleep = 0
++	c.Dashboard.Enabled = true
++	c.Dashboard.Listen = dashboardListen
++	c.Dashboard.Username = ""
++	c.Dashboard.PasswordHash = ""
++	c.Routing.Enabled = false
++	// In the general (Firefox-only) embedded mode the ports Mozilla
++	// does not carry go through WARP while WARP carries the connections,
++	// as in the standalone app; in chain mode they are refused, so the
++	// chained server is reached through Mozilla alone.
++	c.Routing.WarpOtherPorts = c.Proxy.EmbeddedGeneral
++	c.Network.WarpEnabled = true
++	c.Network.WarpOnly = false
++	c.Network.WarpAlways = false
++	c.Network.UpstreamProxyEnabled = false
++	c.Network.APIRelayEnabled = true
++	c.Network.SharedRelayEnabled = true
++	c.Network.HelloSplit = hellosplit.Auto
++	c.Network.GuardianEndpoint = guardian.DefaultEndpoint
++	c.Network.Edge = ""
++	c.DNS.Servers = append([]string(nil), DefaultDNSServers...)
++	c.DNS.FallbackToSystem = true
++	c.Logging.Verbose = false
++	c.SystemProxy.Mode = SystemProxyClear
++	return nil
++}
++
++// loopbackListen is addr with its host forced to 127.0.0.1, keeping the
++// port (0 included: the system picks a free one, which the embedded core
++// reports to its parent). A missing or unusable port is an error rather
++// than a guess.
++func loopbackListen(field, addr string) (string, error) {
++	_, port, err := net.SplitHostPort(strings.TrimSpace(addr))
++	if err != nil {
++		return "", fmt.Errorf("embedded mode: %s %q must be host:port: %w", field, addr, err)
++	}
++	n, err := strconv.ParseUint(port, 10, 16)
++	if err != nil {
++		return "", fmt.Errorf("embedded mode: %s %q has no valid port", field, addr)
++	}
++	// The port as a number, so that a spelling such as 0443 or +443,
++	// which ParseUint takes, is not kept for the listener to misread.
++	return net.JoinHostPort("127.0.0.1", strconv.FormatUint(n, 10)), nil
++}
+diff --git a/core/internal/config/embedded_test.go b/core/internal/config/embedded_test.go
+new file mode 100644
+index 0000000..128b0f7
+--- /dev/null
++++ b/core/internal/config/embedded_test.go
+@@ -0,0 +1,97 @@
++package config
++
++import "testing"
++
++// The embedded mode forces its switches whatever the file says, keeps the
++// ports it was given on loopback, and refuses to run without a SOCKS
++// login.
++func TestSanitizeEmbedded(t *testing.T) {
++	cfg := Default()
++	cfg.Proxy.Listen = "0.0.0.0:2080"
++	cfg.Proxy.IdleSleep = Duration(DefaultIdleSleep)
++	cfg.Dashboard.Enabled = false
++	cfg.Dashboard.Listen = "[::]:2081"
++	cfg.Dashboard.Username = "panel"
++	cfg.Dashboard.PasswordHash = "hash"
++	cfg.Routing.Enabled = true
++	cfg.Routing.WarpOtherPorts = true
++	cfg.Network.WarpEnabled = true
++	cfg.Network.WarpOnly = true
++	cfg.Network.WarpAlways = true
++	cfg.Network.UpstreamProxyEnabled = true
++	cfg.Network.UpstreamProxy = "127.0.0.1:1080"
++	cfg.Network.APIRelay = "https://relay.example/"
++	cfg.Network.APIRelayEnabled = false
++	cfg.Network.SharedRelayEnabled = false
++	cfg.Network.HelloSplit = "off"
++	cfg.Network.GuardianEndpoint = "https://guardian.example/"
++	cfg.Network.Edge = "192.0.2.0/24"
++	cfg.DNS.Servers = []string{"192.0.2.53"}
++	cfg.DNS.FallbackToSystem = true
++	cfg.Logging.Verbose = true
++	cfg.SystemProxy.Mode = SystemProxyTun
++
++	if err := cfg.SanitizeEmbedded(); err == nil {
++		t.Fatal("embedded mode without a SOCKS login was accepted")
++	}
++	cfg.Proxy.Username = "parent"
++	if err := cfg.SanitizeEmbedded(); err == nil {
++		t.Fatal("embedded mode with a username but no password was accepted")
++	}
++	cfg.Proxy.Password = "secret"
++	if err := cfg.SanitizeEmbedded(); err != nil {
++		t.Fatal(err)
++	}
++	if cfg.Proxy.Listen != "127.0.0.1:2080" || cfg.Dashboard.Listen != "127.0.0.1:2081" || !cfg.Dashboard.Enabled ||
++		cfg.Dashboard.Username != "" || cfg.Dashboard.PasswordHash != "" {
++		t.Fatalf("listeners not forced to loopback: proxy=%s dashboard=%s enabled=%v", cfg.Proxy.Listen, cfg.Dashboard.Listen, cfg.Dashboard.Enabled)
++	}
++	if cfg.Proxy.IdleSleep != 0 || cfg.Routing.Enabled || cfg.Routing.WarpOtherPorts ||
++		!cfg.Network.WarpEnabled || cfg.Network.WarpOnly || cfg.Network.WarpAlways ||
++		cfg.Network.UpstreamProxyEnabled || !cfg.Network.APIRelayEnabled || !cfg.Network.SharedRelayEnabled ||
++		cfg.SystemProxy.Mode != SystemProxyClear {
++		t.Fatalf("embedded switches not forced off: %+v", cfg)
++	}
++	// The control plane cannot be redirected and verbose logging is off.
++	if cfg.Network.GuardianEndpoint != "https://vpn.mozilla.org" || cfg.Network.Edge != "" || cfg.Network.HelloSplit != "auto" ||
++		!cfg.DNS.FallbackToSystem || cfg.Logging.Verbose {
++		t.Fatalf("guardian/edge/dns/verbose not forced: %+v dns=%+v logging=%+v", cfg.Network, cfg.DNS, cfg.Logging)
++	}
++	if len(cfg.DNS.Servers) != len(DefaultDNSServers) {
++		t.Fatalf("dns servers not forced to the defaults: %v", cfg.DNS.Servers)
++	}
++	for i, want := range DefaultDNSServers {
++		if cfg.DNS.Servers[i] != want {
++			t.Fatalf("dns server %d is %q, want %q", i, cfg.DNS.Servers[i], want)
++		}
++	}
++	// The addresses stay, turned off.
++	if cfg.Network.UpstreamProxy == "" || cfg.Network.APIRelay == "" {
++		t.Fatalf("configured addresses were dropped: %+v", cfg.Network)
++	}
++	if err := cfg.Validate(); err != nil {
++		t.Fatalf("sanitized config does not validate: %v", err)
++	}
++
++	// A port of 0 stays 0: the system picks one and the core reports it.
++	cfg.Proxy.Listen = "127.0.0.1:0"
++	cfg.Dashboard.Listen = "localhost:0"
++	if err := cfg.SanitizeEmbedded(); err != nil {
++		t.Fatal(err)
++	}
++	if cfg.Proxy.Listen != "127.0.0.1:0" || cfg.Dashboard.Listen != "127.0.0.1:0" {
++		t.Fatalf("port 0 not kept: proxy=%s dashboard=%s", cfg.Proxy.Listen, cfg.Dashboard.Listen)
++	}
++	// A port spelled with a leading zero is kept as the number it names.
++	cfg.Proxy.Listen = "127.0.0.1:0443"
++	if err := cfg.SanitizeEmbedded(); err != nil {
++		t.Fatal(err)
++	}
++	if cfg.Proxy.Listen != "127.0.0.1:443" {
++		t.Fatalf("port not normalized: proxy=%s", cfg.Proxy.Listen)
++	}
++	cfg.Proxy.Listen = "127.0.0.1"
++	if err := cfg.SanitizeEmbedded(); err == nil {
++		t.Fatal("a listen address without a port was accepted")
++	}
++}
+diff --git a/core/internal/desktop/embedded.go b/core/internal/desktop/embedded.go
+new file mode 100644
+index 0000000..c53c6cd
+--- /dev/null
++++ b/core/internal/desktop/embedded.go
+@@ -0,0 +1,132 @@
++package desktop
++
++import (
++	"context"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"io"
++	"os"
++	"os/signal"
++	"sync"
++	"syscall"
++
++	"github.com/armanlife/arman-vpn-client/core/internal/logx"
++	"github.com/armanlife/arman-vpn-client/core/internal/service"
++)
++
++// The embedded mode (-app -embedded) is the app mode for a parent app
++// that embeds this core as a child process (PattNG on Android, where the
++// core is libarman.so in the app's native library folder): the parent
++// writes config.json (a random SOCKS login, loopback listeners), starts
++// the core with a pipe for its standard input, and chains its own proxy
++// client through the SOCKS listener the core reports. The service
++// itself is the embedded daemon (service.NewEmbeddedDaemon): routing,
++// the upstream proxy, the API relays, the system proxy, and the TUN mode
++// are forced off, WARP stays only as the way to Mozilla, and the SOCKS
++// listeners fail closed.
++//
++// Unlike the desktop app mode there is no system proxy to follow, no TUN
++// session, no tray, and no updater. The one line the core writes to its
++// standard output is the ready line, once the dashboard and the SOCKS
++// listener are bound:
++//
++//	ARMAN_EMBEDDED_READY {"dashboard":"127.0.0.1:PORT","socks":"127.0.0.1:PORT"}
++//
++// The addresses are the real bound ones and carry no credential: the
++// SOCKS login is the one the parent wrote into config.json, and the
++// dashboard's local token is in the data folder (local-api.token),
++// written before the line is printed. Ready means the listeners are
++// bound, not that Mozilla is connected: the proxy starts off, and the
++// parent signs in and turns it on through the dashboard API, then
++// probes the chain itself. The log goes to the log file only, so nothing
++// else can corrupt the line. The process stops on POST /api/app/exit,
++// Ctrl+C, SIGTERM, or the end of the standard input, as in the app mode.
++
++// embeddedReadyPrefix starts the ready line the parent parses.
++const embeddedReadyPrefix = "ARMAN_EMBEDDED_READY "
++
++// printEmbeddedReady writes the one ready line to w.
++func printEmbeddedReady(w io.Writer, dashboard, socks string) error {
++	data, err := json.Marshal(struct {
++		Dashboard string `json:"dashboard"`
++		Socks     string `json:"socks"`
++	}{Dashboard: dashboard, Socks: socks})
++	if err != nil {
++		return err
++	}
++	_, err = fmt.Fprintf(w, "%s%s\n", embeddedReadyPrefix, data)
++	return err
++}
++
++// RunEmbedded runs the embedded service until POST /api/app/exit, the end
++// of the standard input, Ctrl+C, or SIGTERM. The standard input must be
++// the pipe the parent app keeps open: without it the process would not
++// stop when the parent quits, and would keep its listeners as an orphan,
++// so a terminal, a file, or the null device is refused rather than
++// warned about in a log the parent may never read. It returns an error
++// wrapping ErrAlreadyRunning when another hosted copy serves the data
++// folder, and the service's error when it cannot start (for example no
++// SOCKS login in config.json). ReportAppError tells the parent which, on
++// the standard error, as in the app mode.
++func RunEmbedded(paths service.DataPaths, verbose bool) error {
++	if !stdinIsPipe(os.Stdin) {
++		return errors.New("embedded mode needs its standard input to be the pipe the parent app keeps open, so that the core stops when the parent quits")
++	}
++	release, ok := acquireSingleInstance(paths)
++	if !ok {
++		return &alreadyRunningError{dir: paths.Dir, who: "another hosted copy runs for it"}
++	}
++	defer release()
++	// The token of an earlier run would let the parent trust whatever
++	// answers on a loopback port before this run has bound its own; Run
++	// writes a new one once it has, before the ready line.
++	_ = os.Remove(paths.LocalToken)
++
++	stop := newStopRequest()
++	d, err := service.NewEmbeddedDaemon(paths, verbose)
++	if err != nil {
++		return err
++	}
++	d.ExitApp = func() { stop.request("exit requested through the API") }
++	// The parent turns the proxy on through the API once an account is
++	// signed in, as the desktop app does.
++	d.Off()
++	socks, err := d.OpenEmbeddedSocks()
++	if err != nil {
++		return fmt.Errorf("opening the embedded SOCKS listener: %w", err)
++	}
++	var readyOnce sync.Once
++	d.OnEmbeddedReady = func(dashboard string) {
++		readyOnce.Do(func() {
++			if err := printEmbeddedReady(os.Stdout, dashboard, socks); err != nil {
++				// The parent cannot learn the addresses, so this
++				// core can never be used: stop rather than keep
++				// the listeners running for nobody.
++				logx.Warn("embedded: writing the ready line failed err=%s", logx.Err(err))
++				stop.request("writing the ready line failed")
++				return
++			}
++			logx.Info("embedded: ready dashboard=%s socks=%s", dashboard, socks)
++		})
++	}
++
++	signals := make(chan os.Signal, 1)
++	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
++	defer signal.Stop(signals)
++	done := make(chan struct{})
++	defer close(done)
++	go func() {
++		select {
++		case sig := <-signals:
++			stop.request("signal " + sig.String())
++		case <-done:
++		}
++	}()
++	go watchParent(os.Stdin, func() { stop.request("the parent app closed the standard input") })
++
++	logx.Info("embedded: started pid=%d data_dir=%s", os.Getpid(), paths.Dir)
++	return runHosted(d, stop.ch,
++		func(ctx context.Context) { <-ctx.Done() },
++		func() {})
++}
+diff --git a/core/internal/desktop/embedded_test.go b/core/internal/desktop/embedded_test.go
+new file mode 100644
+index 0000000..21a96fa
+--- /dev/null
++++ b/core/internal/desktop/embedded_test.go
+@@ -0,0 +1,19 @@
++package desktop
++
++import (
++	"bytes"
++	"testing"
++)
++
++// The ready line is exactly one line, with the two addresses and no
++// credential.
++func TestPrintEmbeddedReady(t *testing.T) {
++	var buf bytes.Buffer
++	if err := printEmbeddedReady(&buf, "127.0.0.1:41001", "127.0.0.1:41002"); err != nil {
++		t.Fatal(err)
++	}
++	want := "ARMAN_EMBEDDED_READY {\"dashboard\":\"127.0.0.1:41001\",\"socks\":\"127.0.0.1:41002\"}\n"
++	if buf.String() != want {
++		t.Fatalf("ready line %q, want %q", buf.String(), want)
++	}
++}
+diff --git a/core/internal/desktop/programs_linux.go b/core/internal/desktop/programs_linux.go
+index 05d7196..95469eb 100644
+--- a/core/internal/desktop/programs_linux.go
++++ b/core/internal/desktop/programs_linux.go
+@@ -1,3 +1,5 @@
++//go:build linux && !android
++
+ package desktop
+ 
+ import (
+diff --git a/core/internal/desktop/programs_other.go b/core/internal/desktop/programs_other.go
+index 174c6d9..24ec22a 100644
+--- a/core/internal/desktop/programs_other.go
++++ b/core/internal/desktop/programs_other.go
+@@ -1,4 +1,4 @@
+-//go:build !windows && !linux
++//go:build !windows && (!linux || android)
+ 
+ package desktop
+ 
+diff --git a/core/internal/desktop/sysproxy_linux.go b/core/internal/desktop/sysproxy_linux.go
+index fb98fa0..659c0a0 100644
+--- a/core/internal/desktop/sysproxy_linux.go
++++ b/core/internal/desktop/sysproxy_linux.go
+@@ -1,4 +1,4 @@
+-//go:build linux
++//go:build linux && !android
+ 
+ package desktop
+ 
+diff --git a/core/internal/desktop/sysproxy_linux_test.go b/core/internal/desktop/sysproxy_linux_test.go
+index b6f2227..e23841f 100644
+--- a/core/internal/desktop/sysproxy_linux_test.go
++++ b/core/internal/desktop/sysproxy_linux_test.go
+@@ -1,4 +1,4 @@
+-//go:build linux
++//go:build linux && !android
+ 
+ package desktop
+ 
+diff --git a/core/internal/desktop/sysproxy_other.go b/core/internal/desktop/sysproxy_other.go
+index f0861cb..0ceccd3 100644
+--- a/core/internal/desktop/sysproxy_other.go
++++ b/core/internal/desktop/sysproxy_other.go
+@@ -1,4 +1,4 @@
+-//go:build !windows && !linux && !darwin
++//go:build !windows && !darwin && (!linux || android)
+ 
+ package desktop
+ 
+diff --git a/core/internal/desktop/tray.go b/core/internal/desktop/tray.go
+index c7d659a..8cbe614 100644
+--- a/core/internal/desktop/tray.go
++++ b/core/internal/desktop/tray.go
+@@ -1,4 +1,4 @@
+-//go:build windows || linux
++//go:build windows || (linux && !android)
+ 
+ package desktop
+ 
+diff --git a/core/internal/desktop/tray_other.go b/core/internal/desktop/tray_other.go
+index b8b0d2a..fdcfe0d 100644
+--- a/core/internal/desktop/tray_other.go
++++ b/core/internal/desktop/tray_other.go
+@@ -1,4 +1,4 @@
+-//go:build !windows && !linux
++//go:build !windows && (!linux || android)
+ 
+ package desktop
+ 
+diff --git a/core/internal/desktop/tray_test.go b/core/internal/desktop/tray_test.go
+index 9311f80..a9b19b7 100644
+--- a/core/internal/desktop/tray_test.go
++++ b/core/internal/desktop/tray_test.go
+@@ -1,4 +1,4 @@
+-//go:build windows || linux
++//go:build windows || (linux && !android)
+ 
+ package desktop
+ 
+diff --git a/core/internal/proxy/route.go b/core/internal/proxy/route.go
+index b7713af..adc782f 100644
+--- a/core/internal/proxy/route.go
++++ b/core/internal/proxy/route.go
+@@ -69,6 +69,102 @@ type RoutedOpener struct {
+ 	// closed: the engine stopped, and its clients' UDP associations must end,
+ 	// so that they ask the next engine.
+ 	closed atomic.Bool
++	// strict is the embedded mode's fail-closed routing (SetStrict).
++	strict atomic.Bool
++	// general, with strict, is the embedded mode serving the parent
++	// app's general traffic (SetGeneral).
++	general atomic.Bool
++}
++
++// SetStrict makes every tunnel go through Mozilla's proxy or not at all:
++// no direct route (the local network's addresses included), no WARP, no
++// DNS answered here, and no special way through for GitHub's SSH or
++// Google's push server. A TCP destination Mozilla does not carry (a port
++// besides 80, 443, 8080, and 8443, or a local address) and a UDP
++// destination outside UDPPorts are refused, never sent out another way.
++// The embedded mode sets it: its parent app chains its own proxy client
++// through this core, and a connection that slipped out directly or
++// through WARP would bypass Mozilla without either program saying so.
++func (o *RoutedOpener) SetStrict(strict bool) { o.strict.Store(strict) }
++
++// SetGeneral, with SetStrict, serves the parent app's general traffic
++// (its Firefox-only mode) instead of only its chained server: a port
++// Mozilla carries goes through Mozilla (Google's push server and
++// GitHub's SSH through their 443 ways, as in the standalone app), DNS
++// is answered here with DNS over HTTPS through Mozilla, and a port
++// Mozilla does not carry goes through WARP while WARP carries the
++// connections (SetWarpOtherPorts) or is refused. Nothing goes direct,
++// and a local address is refused as in strict mode.
++func (o *RoutedOpener) SetGeneral(general bool) { o.general.Store(general) }
++
++// GeneralAllows reports whether host:port may be served in general
++// embedded mode: any port, to a host strict mode allows.
++func GeneralAllows(host, port string) bool {
++	return validPort(port) && strictHost(host)
++}
++
++// GeneralAllowsUDP is GeneralAllows for UDP.
++func GeneralAllowsUDP(host, port string) bool {
++	return validPort(port) && strictHost(host)
++}
++
++func validPort(port string) bool {
++	if port == "" {
++		return false
++	}
++	n := 0
++	for _, c := range port {
++		if c < '0' || c > '9' {
++			return false
++		}
++		n = n*10 + int(c-'0')
++		if n > 65535 {
++			return false
++		}
++	}
++	return n > 0
++}
++
++// StrictAllows reports whether host:port may go through Mozilla in strict
++// mode: a port it carries, to a host that is not this machine or the
++// local network (which Mozilla cannot reach, and which must not be
++// reached directly instead). An IP literal must be a global unicast
++// address: the unspecified address, a multicast or reserved one, and a
++// private one are refused alike, for TCP as for UDP, so that neither
++// listener rule in the service has to repeat (or can drift from) this
++// one. A name under the localhost top-level domain is refused too: it
++// names the machine that resolves it, whoever that is.
++func StrictAllows(host, port string) bool {
++	return PortAllowed(port) && strictHost(host)
++}
++
++// StrictAllowsUDP is StrictAllows for UDP, on the ports Mozilla carries
++// UDP to (UDPPorts, 443 included).
++func StrictAllowsUDP(host, port string) bool {
++	return UDPPortAllowed(port) && strictHost(host)
++}
++
++// strictHost reports whether host may be reached through Mozilla in
++// strict mode, whatever the port.
++func strictHost(host string) bool {
++	name := strings.ToLower(strings.TrimSuffix(host, "."))
++	if name == "localhost" || strings.HasSuffix(name, ".localhost") {
++		return false
++	}
++	if ip, err := netip.ParseAddr(host); err == nil {
++		ip = ip.Unmap()
++		// netip counts the shared address space 100.64.0.0/10 (CGNAT) as
++		// global unicast and not private, but it is carrier-local space
++		// Mozilla cannot reach and must not be reached directly either.
++		if ip.Is4() {
++			b := ip.As4()
++			if b[0] == 100 && b[1]&0xc0 == 0x40 {
++				return false
++			}
++		}
++		return ip.IsGlobalUnicast() && !ip.IsPrivate()
++	}
++	return host != ""
+ }
+ 
+ // directDial opens the connections routed directly with the local
+@@ -302,6 +398,47 @@ func (o *RoutedOpener) openPush(authority, clientKey string) (conn net.Conn, ok
+ 
+ // OpenTunnelForClient keeps the client affinity of the upstream pool.
+ func (o *RoutedOpener) OpenTunnelForClient(authority, clientKey string) (net.Conn, error) {
++	if o.strict.Load() {
++		host, port, err := net.SplitHostPort(authority)
++		allowed := err == nil && StrictAllows(host, port)
++		if o.general.Load() {
++			allowed = err == nil && GeneralAllows(host, port)
++		}
++		if !allowed {
++			o.blocked.Add(1)
++			logx.Debug("route blocked (embedded): Mozilla does not carry it target=%s", logx.Target(authority))
++			return nil, ErrBlockedByRule
++		}
++		if o.general.Load() && !Carried(host, port) {
++			// General traffic to a port Mozilla does not connect to:
++			// DNS answered here, the rest through WARP while it carries
++			// the connections, or refused; never direct.
++			if port == DNSPort && o.exchange != nil {
++				o.proxied.Add(1)
++				client, server := net.Pipe()
++				go serveDNS(server, o.exchange)
++				return countRouted(client, &o.meter.up, &o.meter.down, RouteVPN), nil
++			}
++			if conn, ok, err := o.openOtherPort(authority); ok {
++				return conn, err
++			}
++			o.blocked.Add(1)
++			logx.Debug("route blocked (embedded general): no WARP for a port Mozilla does not carry target=%s", logx.Target(authority))
++			return nil, ErrBlockedByRule
++		}
++		o.proxied.Add(1)
++		authority = throughMozilla(authority)
++		var conn net.Conn
++		if affinity, ok := o.upstream.(clientAffinityTunnelOpener); ok && clientKey != "" {
++			conn, err = affinity.OpenTunnelForClient(authority, clientKey)
++		} else {
++			conn, err = o.upstream.OpenTunnel(authority)
++		}
++		if err != nil {
++			return nil, err
++		}
++		return countRouted(conn, &o.meter.up, &o.meter.down, RouteVPN), nil
++	}
+ 	// A rule of the Proxy list keeps a connection on Mozilla: Google's
+ 	// push server too, which otherwise goes directly first.
+ 	pinned := false
+diff --git a/core/internal/proxy/route_strict_test.go b/core/internal/proxy/route_strict_test.go
+new file mode 100644
+index 0000000..734e031
+--- /dev/null
++++ b/core/internal/proxy/route_strict_test.go
+@@ -0,0 +1,124 @@
++package proxy
++
++import (
++	"context"
++	"errors"
++	"net"
++	"sync/atomic"
++	"testing"
++)
++
++// strictUpstream counts the tunnels and UDP tunnels opened through it.
++type strictUpstream struct {
++	tunnels atomic.Int32
++	udp     atomic.Int32
++}
++
++func (u *strictUpstream) OpenTunnel(string) (net.Conn, error) {
++	u.tunnels.Add(1)
++	a, b := net.Pipe()
++	_ = b.Close()
++	return a, nil
++}
++
++type strictUDPTunnel struct{}
++
++func (strictUDPTunnel) ReadPacket([]byte) (int, error) { return 0, net.ErrClosed }
++func (strictUDPTunnel) WritePacket([]byte) error       { return nil }
++func (strictUDPTunnel) Close() error                   { return nil }
++func (u *strictUpstream) OpenUDP(string, string) (UDPTunnel, error) {
++	u.udp.Add(1)
++	return strictUDPTunnel{}, nil
++}
++
++// In strict (embedded) mode a tunnel goes through Mozilla on a port it
++// carries, or is refused: never directly (the local network, Google's
++// push server), never on another port, and DNS is not answered here.
++func TestStrictRoutingRefusesWhatMozillaDoesNotCarry(t *testing.T) {
++	t.Parallel()
++	upstream := &strictUpstream{}
++	routed := NewRoutedOpener(upstream)
++	routed.SetStrict(true)
++	var dialed []string
++	routed.dial = func(_ context.Context, network, address string) (net.Conn, error) {
++		dialed = append(dialed, network+" "+address)
++		a, b := net.Pipe()
++		_ = b.Close()
++		return a, nil
++	}
++
++	for _, target := range []string{"example.com:443", "example.com:80", "93.184.216.34:8443", "example.com:8080"} {
++		conn, err := routed.OpenTunnel(target)
++		if err != nil {
++			t.Fatalf("%s: %v", target, err)
++		}
++		_ = conn.Close()
++	}
++	if upstream.tunnels.Load() != 4 {
++		t.Fatalf("tunnels through Mozilla: %d, want 4", upstream.tunnels.Load())
++	}
++	for _, target := range []string{
++		"example.com:8388", "example.com:53", "example.com:22", "github.com:22",
++		"mtalk.google.com:5228", "192.168.1.1:443", "127.0.0.1:443", "localhost:443",
++		"[fd00::1]:443", "10.0.0.2:80",
++		// Not global unicast, or naming the resolving machine itself:
++		// refused for TCP exactly as for UDP.
++		"0.0.0.0:443", "[::]:443", "224.0.0.1:443", "100.64.0.1:443",
++		"[::ffff:127.0.0.1]:443", "LOCALHOST:443", "localhost.:443",
++		"foo.localhost:443", ":443",
++	} {
++		if _, err := routed.OpenTunnel(target); !errors.Is(err, ErrBlockedByRule) {
++			t.Fatalf("%s: err=%v, want ErrBlockedByRule", target, err)
++		}
++	}
++	// Google's push server on 443 goes through Mozilla in strict mode,
++	// not directly first.
++	conn, err := routed.OpenTunnel("mtalk.google.com:443")
++	if err != nil {
++		t.Fatal(err)
++	}
++	_ = conn.Close()
++	if len(dialed) != 0 {
++		t.Fatalf("strict mode dialed directly: %q", dialed)
++	}
++
++	for _, target := range []string{"example.com:443", "example.com:3478", "example.com:50000"} {
++		tunnel, err := routed.OpenUDP(target, "")
++		if err != nil {
++			t.Fatalf("UDP %s: %v", target, err)
++		}
++		_ = tunnel.Close()
++	}
++	for _, target := range []string{"example.com:53", "example.com:1194", "192.168.1.1:443", "localhost:443", "0.0.0.0:443", "foo.localhost:443"} {
++		if _, err := routed.OpenUDP(target, ""); !errors.Is(err, ErrUDPPort) {
++			t.Fatalf("UDP %s: err=%v, want ErrUDPPort", target, err)
++		}
++	}
++	if len(dialed) != 0 {
++		t.Fatalf("strict mode dialed UDP directly: %q", dialed)
++	}
++}
++
++func TestGeneralAllowsAnyPortButNoLocalHost(t *testing.T) {
++	for _, tc := range []struct {
++		host, port string
++		want       bool
++	}{
++		{"example.com", "5222", true},
++		{"example.com", "443", true},
++		{"8.8.8.8", "53", true},
++		{"127.0.0.1", "443", false},
++		{"192.168.1.1", "443", false},
++		{"localhost", "443", false},
++		{"example.com", "0", false},
++		{"example.com", "65536", false},
++		{"example.com", "https", false},
++	} {
++		if got := GeneralAllows(tc.host, tc.port); got != tc.want {
++			t.Errorf("GeneralAllows(%q, %q) = %t, want %t", tc.host, tc.port, got, tc.want)
++		}
++		if got := GeneralAllowsUDP(tc.host, tc.port); got != tc.want {
++			t.Errorf("GeneralAllowsUDP(%q, %q) = %t, want %t", tc.host, tc.port, got, tc.want)
++		}
++	}
++}
+diff --git a/core/internal/proxy/udp.go b/core/internal/proxy/udp.go
+index f8126af..001c9e0 100644
+--- a/core/internal/proxy/udp.go
++++ b/core/internal/proxy/udp.go
+@@ -360,6 +360,53 @@ func (o *RoutedOpener) OpenUDP(authority, clientKey string) (UDPTunnel, error) {
+ 	if err != nil {
+ 		return nil, err
+ 	}
++	if o.strict.Load() {
++		// Embedded mode (SetStrict): through Mozilla on a port it
++		// carries, or refused; never direct. In general mode
++		// (SetGeneral) DNS is answered here and a port Mozilla does
++		// not carry goes through WARP while it carries the
++		// connections, as in the standalone app, or is refused.
++		if o.general.Load() {
++			if !GeneralAllowsUDP(host, port) {
++				o.blocked.Add(1)
++				logx.Debug("route blocked (embedded general): local target=%s udp", logx.Target(authority))
++				return nil, ErrUDPPort
++			}
++			if port == DNSPort && o.exchange != nil {
++				o.proxied.Add(1)
++				return countedUDPTunnel{UDPTunnel: newDNSUDPTunnel(o.exchange), up: &o.meter.up, down: &o.meter.down, route: RouteVPN}, nil
++			}
++			if !UDPPortAllowed(port) {
++				if open := warpUDP.Load(); open != nil && !warpOtherPortsOff.Load() {
++					ctx, cancel := context.WithTimeout(context.Background(), warpTunnelTimeout)
++					defer cancel()
++					tunnel, err := (*open)(ctx, authority)
++					if err != nil {
++						return nil, &WarpError{err}
++					}
++					logx.Debug("route WARP target=%s udp", logx.Target(authority))
++					return countedUDPTunnel{UDPTunnel: tunnel, up: &o.meter.up, down: &o.meter.down, route: RouteWarp}, nil
++				}
++				o.blocked.Add(1)
++				logx.Debug("route blocked (embedded general): no WARP for a port Mozilla does not carry target=%s udp", logx.Target(authority))
++				return nil, ErrUDPPort
++			}
++		} else if !StrictAllowsUDP(host, port) {
++			o.blocked.Add(1)
++			logx.Debug("route blocked (embedded): Mozilla does not carry it target=%s udp", logx.Target(authority))
++			return nil, ErrUDPPort
++		}
++		o.proxied.Add(1)
++		opener, ok := o.upstream.(udpTunnelOpener)
++		if !ok {
++			return nil, ErrUDPPort
++		}
++		tunnel, err := opener.OpenUDP(authority, clientKey)
++		if err != nil {
++			return nil, err
++		}
++		return countedUDPTunnel{UDPTunnel: tunnel, up: &o.meter.up, down: &o.meter.down, route: RouteVPN}, nil
++	}
+ 	decision := o.decide(host).Action
+ 	switch decision {
+ 	case routing.Direct:
+diff --git a/core/internal/service/backup.go b/core/internal/service/backup.go
+index aff2364..4efef49 100644
+--- a/core/internal/service/backup.go
++++ b/core/internal/service/backup.go
+@@ -84,8 +84,15 @@ func backupFileName(now time.Time) string {
+ 	return "Arman-VPN-backup-" + now.Format("2006-01-02_15-04-05") + ".zip"
+ }
+ 
+-// writeBackup writes the data folder to w as a zip file.
++// writeBackup writes the data folder to w as a zip file. In embedded
++// mode it refuses: the zip holds config.json with the random SOCKS
++// login and the accounts' secret key and credentials, and the local
++// token's holder (the parent app) must not receive those secrets
++// through the API. The parent owns the data folder itself.
+ func (d *Daemon) writeBackup(w io.Writer) error {
++	if d.embedded {
++		return errEmbeddedOff
++	}
+ 	list, err := d.store.List()
+ 	if err != nil {
+ 		return err
+@@ -323,6 +330,10 @@ func (d *Daemon) importBackup(data []byte) (added, updated int, err error) {
+ 
+ // handleBackupExport sends the data folder as a zip file (writeBackup).
+ func (s *dashboardServer) handleBackupExport(w http.ResponseWriter, r *http.Request) {
++	if s.d.embedded {
++		writeError(w, http.StatusConflict, errEmbeddedOff.Error())
++		return
++	}
+ 	var buf bytes.Buffer
+ 	if err := s.d.writeBackup(&buf); err != nil {
+ 		writeError(w, http.StatusInternalServerError, "making the backup: "+err.Error())
+@@ -352,6 +363,10 @@ func readBackupRequest(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+ 
+ // handleBackupInspect says which accounts a backup holds.
+ func (s *dashboardServer) handleBackupInspect(w http.ResponseWriter, r *http.Request) {
++	if s.d.embedded {
++		writeError(w, http.StatusConflict, errEmbeddedOff.Error())
++		return
++	}
+ 	data, ok := readBackupRequest(w, r)
+ 	if !ok {
+ 		return
+@@ -366,6 +381,10 @@ func (s *dashboardServer) handleBackupInspect(w http.ResponseWriter, r *http.Req
+ 
+ // handleBackupImport adds a backup's accounts (importBackup).
+ func (s *dashboardServer) handleBackupImport(w http.ResponseWriter, r *http.Request) {
++	if s.d.embedded {
++		writeError(w, http.StatusConflict, errEmbeddedOff.Error())
++		return
++	}
+ 	data, ok := readBackupRequest(w, r)
+ 	if !ok {
+ 		return
+diff --git a/core/internal/service/daemon.go b/core/internal/service/daemon.go
+index 5b419c2..6d5c526 100644
+--- a/core/internal/service/daemon.go
++++ b/core/internal/service/daemon.go
+@@ -169,6 +169,14 @@ type Daemon struct {
+ 	// RequireDashboard makes Run fail when the dashboard is disabled in
+ 	// config.json: the desktop app reaches the service only through its API.
+ 	RequireDashboard bool
++	// embedded is the embedded mode (NewEmbeddedDaemon, embedded.go):
++	// the config is sanitized, the dashboard is private, and the SOCKS
++	// listeners fail closed.
++	embedded bool
++	// OnEmbeddedReady, when set, is called once the embedded dashboard
++	// is bound and its local token written, with the dashboard's real
++	// address; the host reports it to the parent app. Set before Run.
++	OnEmbeddedReady  func(dashboard string)
+ 	privateDashboard bool
+ 	dashboardAddress atomic.Pointer[string]
+ 	// OpenFolder, when set, shows a folder in the desktop's file manager;
+@@ -273,9 +281,13 @@ type Daemon struct {
+ }
+ 
+ func NewDaemon(paths DataPaths, forceVerbose bool) (*Daemon, error) {
++	return newDaemon(paths, forceVerbose, false)
++}
++
++func newDaemon(paths DataPaths, forceVerbose, embedded bool) (*Daemon, error) {
+ 	// Writes cut short by a killed process leave their temporary files.
+ 	securefile.RemoveStale(paths.Dir)
+-	cfg, err := LoadConfig(paths, forceVerbose)
++	cfg, err := loadConfig(paths, forceVerbose, embedded)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+@@ -308,8 +320,15 @@ func NewDaemon(paths DataPaths, forceVerbose bool) (*Daemon, error) {
+ 		stop:         make(chan struct{}),
+ 		finished:     make(chan struct{}),
+ 		cfg:          cfg,
++		embedded:     embedded,
+ 		state:        engineState{Phase: PhaseStarting, Message: "Starting", Since: time.Now()},
+ 	}
++	if embedded {
++		// The phone's private dashboard: a free loopback port, the
++		// local token required (embedded.go).
++		d.UsePrivateDashboard()
++		d.RequireDashboard = true
++	}
+ 	d.signins = newSignInRegistry(d)
+ 	d.loadSavedLocations()
+ 	loadEdges(paths.Edges)
+@@ -338,6 +357,11 @@ func (d *Daemon) loadSavedLocations() {
+ // Run starts the dashboard and supervises the proxy engine until Shutdown.
+ func (d *Daemon) Run() error {
+ 	defer close(d.finished)
++	// The TUN listener may already be open (in embedded mode it is the
++	// parent app's SOCKS endpoint, opened before Run): an early return
++	// below must not leave it bound. Closing it again after the normal
++	// stop, which closes it too, does nothing.
++	defer d.CloseTunListener()
+ 	cfg := d.config()
+ 	logx.Info("service starting version=%s profile=%s data_dir=%s accounts=%d switch_threshold=%g%%", version.Current, evasion.Name(), d.paths.Dir, d.mgr.Len(), cfg.Accounts.SwitchThresholdPercent)
+ 	// Which system a report came from (Android's app logs the device).
+@@ -374,6 +398,12 @@ func (d *Daemon) Run() error {
+ 			addr := d.dashboard.listener.Addr().String()
+ 			d.dashboardAddress.Store(&addr)
+ 			defer d.dashboardAddress.Store(nil)
++			if d.embedded && d.OnEmbeddedReady != nil {
++				// The dashboard is bound and the local token is
++				// written: the host may report the addresses to the
++				// parent app now.
++				d.OnEmbeddedReady(addr)
++			}
+ 		}
+ 	} else if d.RequireDashboard {
+ 		return errors.New("the dashboard is disabled in config.json (dashboard.enabled=false); the app needs its API")
+@@ -1148,6 +1178,13 @@ func (d *Daemon) updateSettings(next config.Config, newPassword *string) (settin
+ 	next.Accounts.Order = prev.Accounts.Order
+ 	next.Dashboard.Enabled = prev.Dashboard.Enabled
+ 	next.Dashboard.Username = strings.TrimSpace(next.Dashboard.Username)
++	if d.embedded {
++		// No dashboard login in embedded mode (SanitizeEmbedded clears
++		// it below): clear it here too, so that an update naming one is
++		// not refused for want of its password, nor a password hashed
++		// only to be thrown away.
++		next.Dashboard.Username, next.Dashboard.PasswordHash, newPassword = "", "", nil
++	}
+ 	switch {
+ 	case next.Dashboard.Username == "":
+ 		next.Dashboard.PasswordHash = ""
+@@ -1178,6 +1215,29 @@ func (d *Daemon) updateSettings(next config.Config, newPassword *string) (settin
+ 			next.Routing.GeoSiteURL, next.Routing.GeoIPURL = src.GeoSiteURL, src.GeoIPURL
+ 		}
+ 	}
++	if d.embedded {
++		// The parent app owns the SOCKS endpoint it was reported: its
++		// address and login do not move under it, and the embedded
++		// switches are forced again whatever the update carried
++		// (SettleUpstreamProxy above may have turned the upstream proxy
++		// on for a newly filled address, for one).
++		next.Proxy.Listen = prev.Proxy.Listen
++		next.Proxy.Username = prev.Proxy.Username
++		next.Proxy.Password = prev.Proxy.Password
++		// GET /api/settings redacts these in embedded mode; an update
++		// that sends the redacted (empty) values back keeps the stored
++		// secrets instead of wiping them.
++		if next.Network.UpstreamProxyUsername == "" && next.Network.UpstreamProxyPassword == "" {
++			next.Network.UpstreamProxyUsername = prev.Network.UpstreamProxyUsername
++			next.Network.UpstreamProxyPassword = prev.Network.UpstreamProxyPassword
++		}
++		if next.Network.APIRelay == "" {
++			next.Network.APIRelay = prev.Network.APIRelay
++		}
++		if err := d.sanitizeEmbedded(&next); err != nil {
++			return settingsChange{}, err
++		}
++	}
+ 	if err := next.Validate(); err != nil {
+ 		return settingsChange{}, err
+ 	}
+diff --git a/core/internal/service/dashboard.go b/core/internal/service/dashboard.go
+index f421fdd..0d5c4a8 100644
+--- a/core/internal/service/dashboard.go
++++ b/core/internal/service/dashboard.go
+@@ -210,6 +210,7 @@ func (s *dashboardServer) handler() http.Handler {
+ 	mux.HandleFunc("POST /api/test", s.handleConnectionTest)
+ 	mux.HandleFunc("POST /api/delay", s.handleDelay)
+ 	mux.HandleFunc("POST /api/proxy/restart", s.handleProxyRestart)
++	mux.HandleFunc("POST /api/network", s.handleNetworkChanged)
+ 	mux.HandleFunc("POST /api/system-proxy", s.handleSystemProxy)
+ 	mux.HandleFunc("POST /api/power", s.handlePower)
+ 	mux.HandleFunc("POST /api/retry", s.handleRetry)
+@@ -506,6 +507,12 @@ func (s *dashboardServer) handleSetLogin(w http.ResponseWriter, r *http.Request)
+ // random one for each left empty (PanelLogin), and returns them; every
+ // signed-in browser is signed out.
+ func (d *Daemon) SetDashboardLogin(username, password string) (string, string, error) {
++	if d.embedded {
++		// The embedded dashboard is token-only; updateSettings would clear
++		// the login again, so refuse instead of reporting a login that
++		// never takes effect.
++		return "", "", errEmbeddedOff
++	}
+ 	username, password, err := PanelLogin(username, password)
+ 	if err != nil {
+ 		return "", "", err
+diff --git a/core/internal/service/dashboard_api.go b/core/internal/service/dashboard_api.go
+index bee75b3..22b203d 100644
+--- a/core/internal/service/dashboard_api.go
++++ b/core/internal/service/dashboard_api.go
+@@ -499,6 +499,19 @@ func (s *dashboardServer) handleSettingsGet(w http.ResponseWriter, r *http.Reque
+ 	required := cfg.Dashboard.Username != "" || s.d.tokenOnly.Load()
+ 	cfg.Dashboard.PasswordHash = ""
+ 	cfg.Accounts.Order = nil
++	if s.d.embedded {
++		// The local token's holder is the parent app, not a person at a
++		// settings page: the embedded secrets never leave through the
++		// API. The random SOCKS login, the upstream proxy login and the
++		// personal relay address (which may carry a key) are redacted;
++		// updateSettings keeps the stored values when a redacted config
++		// is sent back, so the round trip cannot wipe them.
++		cfg.Proxy.Username = ""
++		cfg.Proxy.Password = ""
++		cfg.Network.UpstreamProxyUsername = ""
++		cfg.Network.UpstreamProxyPassword = ""
++		cfg.Network.APIRelay = ""
++	}
+ 	writeJSON(w, http.StatusOK, settingsView{Config: cfg, LoginRequired: required, DataDir: s.d.paths.Dir, ProgramDir: config.ProgramDir()})
+ }
+ 
+@@ -963,6 +976,13 @@ func (s *dashboardServer) handlePower(w http.ResponseWriter, r *http.Request) {
+ // computer's desktop. Only a browser on this computer may ask: from
+ // another device it would open on a screen nobody sees.
+ func (s *dashboardServer) handleOpenFolder(w http.ResponseWriter, r *http.Request) {
++	if s.d.embedded {
++		// No tray and no file manager of its own: the parent app owns
++		// the device, and the request count in the status would only
++		// mislead it.
++		writeError(w, http.StatusConflict, errEmbeddedOff.Error())
++		return
++	}
+ 	if host, _, err := net.SplitHostPort(r.RemoteAddr); err != nil || !net.ParseIP(host).IsLoopback() {
+ 		writeError(w, http.StatusForbidden, "the folder can only be opened from a browser on this computer")
+ 		return
+@@ -997,6 +1017,9 @@ func (d *Daemon) SetSystemProxyTaken(t *SystemProxyTaken) {
+ // the system proxy back from a program that replaced it. The TUN mode only
+ // where the process runs it.
+ func (d *Daemon) SetSystemProxy(mode string) error {
++	if d.embedded && mode != config.SystemProxyClear {
++		return errEmbeddedOff
++	}
+ 	if mode == config.SystemProxyTun && !d.TunSupported {
+ 		return errors.New("the TUN mode is not available here")
+ 	}
+@@ -1073,6 +1096,25 @@ func (s *dashboardServer) handleProxyRestart(w http.ResponseWriter, r *http.Requ
+ 	writeJSON(w, http.StatusOK, map[string]bool{"restarting": true})
+ }
+ 
++// handleNetworkChanged takes the phone's network state from the parent
++// app (embedded mode: PattNG's NetworkMonitor), as the standalone
++// Android app reports it through mobile.NetworkChanged. A plain proxy
++// restart is not the same: the operator cache, the WARP gateway kept
++// for the old operator and the edge failures must all be forgotten, or
++// a session that worked on one operator keeps trying that operator's
++// way on another where it is blocked.
++func (s *dashboardServer) handleNetworkChanged(w http.ResponseWriter, r *http.Request) {
++	var in struct {
++		Connected *bool `json:"connected"`
++	}
++	if !readJSON(w, r, &in) {
++		return
++	}
++	connected := in.Connected == nil || *in.Connected
++	s.d.NetworkChanged(connected)
++	writeJSON(w, http.StatusOK, map[string]bool{"connected": connected})
++}
++
+ func (s *dashboardServer) handleLogs(w http.ResponseWriter, r *http.Request) {
+ 	after, _ := strconv.ParseUint(r.URL.Query().Get("after"), 10, 64)
+ 	writeJSON(w, http.StatusOK, map[string]any{"entries": logx.Logs.Since(after)})
+diff --git a/core/internal/service/embedded.go b/core/internal/service/embedded.go
+new file mode 100644
+index 0000000..6647620
+--- /dev/null
++++ b/core/internal/service/embedded.go
+@@ -0,0 +1,146 @@
++package service
++
++import (
++	"errors"
++
++	"github.com/armanlife/arman-vpn-client/core/internal/config"
++	"github.com/armanlife/arman-vpn-client/core/internal/logx"
++	"github.com/armanlife/arman-vpn-client/core/internal/proxy"
++)
++
++// The embedded mode (-app -embedded) is the core run as a child process
++// by another app (PattNG on Android): the parent writes config.json with
++// a random SOCKS login, starts this core, signs in and turns the proxy on
++// through the dashboard API, and chains its own proxy client (Xray)
++// through the SOCKS listener reported to it, so the traffic leaves
++// Mozilla and then the parent's chosen server. Only the parent's VPN
++// service runs; this core has no TUN, no system proxy, no tray, and no
++// updater.
++//
++// What makes it embedded, beyond the desktop app mode it shares:
++//
++//   - the config is sanitized (config.Config.SanitizeEmbedded) after the
++//     load and after every settings update: routing, the upstream proxy,
++//     the API relays, the system proxy, and the TUN mode are off whatever
++//     the file or the API says, WARP stays only as the core's own way to
++//     Mozilla (never a way out for chained traffic), the listeners are
++//     loopback only, the proxy never sleeps, and a SOCKS login is
++//     required;
++//   - the dashboard is the phone's private one (UsePrivateDashboard): a
++//     free loopback port, answering only the local token (written to the
++//     data folder) or a signed-in browser, since every app on the device
++//     can reach loopback. The dashboard.listen in the file is not used;
++//     the parent learns the real address from the ready line its host
++//     prints (Daemon.OnEmbeddedReady);
++//   - the SOCKS endpoint for the parent's client is the TUN listener
++//     (OpenTunListener), opened before the service runs so it is bound
++//     (and reportable) before sign-in and before the proxy is turned on,
++//     with the config's SOCKS login as its login, so the parent already
++//     knows the credentials it wrote. Connections are refused while no
++//     engine runs, and in embedded mode both SOCKS listeners (this one
++//     and proxy.listen) apply the strict fail-closed rule
++//     (proxy.RoutedOpener.SetStrict): through Mozilla on a port it
++//     carries, or refused, never direct and never through WARP;
++//   - the ways back in through the API are closed: WARP cannot be chosen
++//     as the location or tested, the system proxy mode cannot leave
++//     "clear", the routing lists are not downloaded, and there is no
++//     updater (the host never sets one).
++//
++// The parent still owns the lifecycle: the proxy starts off, as in the
++// desktop app mode, and the parent turns it on (POST /api/power) once an
++// account is signed in; the process stops when its standard input ends.
++
++// NewEmbeddedDaemon is NewDaemon for the embedded mode: the config is
++// sanitized before anything is applied from it, and the daemon is marked
++// embedded for Run, the engine, and the API. Verbose logging is never
++// forced here, whatever the host asks: it names CONNECT destinations,
++// which in embedded mode are the parent app's chosen servers, and
++// SanitizeEmbedded forces logging.verbose off in the config as well.
++func NewEmbeddedDaemon(paths DataPaths, forceVerbose bool) (*Daemon, error) {
++	_ = forceVerbose
++	return newDaemon(paths, false, true)
++}
++
++// Embedded reports whether this daemon runs in the embedded mode.
++func (d *Daemon) Embedded() bool { return d.embedded }
++
++// OpenEmbeddedSocks opens the SOCKS listener the parent's client chains
++// through (the TUN listener, with the config's SOCKS login) and returns
++// its address. Call it before Run: the listener binds at once, so the
++// host can report it with the dashboard's address, and connections are
++// refused until an engine runs. Run closes it when the service stops.
++func (d *Daemon) OpenEmbeddedSocks() (string, error) {
++	if !d.embedded {
++		return "", errEmbeddedOff
++	}
++	cfg := d.config()
++	if cfg.Proxy.Username == "" || cfg.Proxy.Password == "" {
++		return "", errors.New("embedded mode needs proxy.username and proxy.password: the SOCKS listener is never run without authentication")
++	}
++	d.tun.mu.Lock()
++	if d.tun.listener != nil && (d.tun.user != cfg.Proxy.Username || d.tun.password != cfg.Proxy.Password) {
++		d.tun.mu.Unlock()
++		return "", errors.New("the embedded SOCKS listener is already open with another login")
++	}
++	d.tun.user, d.tun.password = cfg.Proxy.Username, cfg.Proxy.Password
++	d.tun.mu.Unlock()
++	addr, _, _, err := d.OpenTunListener()
++	if err != nil {
++		return "", err
++	}
++	logx.Info("embedded: SOCKS listener for the parent app listen=%s", addr)
++	return addr, nil
++}
++
++// embeddedAllows is the SOCKS rule of both listeners in embedded mode:
++// the routed opener's strict rule itself, checked before a tunnel is
++// opened (the opener checks it again, which also covers the HTTP proxy
++// on the same port). It is the same function, not a copy of it, so the
++// two checks cannot drift apart.
++func embeddedAllows(host, port string) bool {
++	return proxy.StrictAllows(host, port)
++}
++
++// embeddedGeneral reports whether this embedded run serves the parent
++// app's general traffic (its Firefox-only mode) instead of only its
++// chained server (config proxy.embedded_general, written by the parent
++// before each start).
++func (d *Daemon) embeddedGeneral() bool {
++	return d.embedded && d.config().Proxy.EmbeddedGeneral
++}
++
++// embeddedAllowsFor is the SOCKS rule of both listeners in embedded
++// mode: the strict rule in chain mode, the general rule (any port, no
++// local host) in general mode. The routed opener checks the same rule
++// again (SetStrict/SetGeneral), which also covers the HTTP proxy on
++// the same port.
++func (d *Daemon) embeddedAllowsFor(host, port string) bool {
++	if d.embeddedGeneral() {
++		return proxy.GeneralAllows(host, port)
++	}
++	return proxy.StrictAllows(host, port)
++}
++
++func (d *Daemon) embeddedAllowsUDPFor(host, port string) bool {
++	if d.embeddedGeneral() {
++		return proxy.GeneralAllowsUDP(host, port)
++	}
++	return proxy.StrictAllowsUDP(host, port)
++}
++
++// embeddedAllowsUDP is embeddedAllows for UDP, on Mozilla's UDP ports
++// (443 included: a UDP-based server protocol on 443 is carried).
++func embeddedAllowsUDP(host, port string) bool {
++	return proxy.StrictAllowsUDP(host, port)
++}
++
++// sanitizeEmbedded forces the embedded switches on a config about to be
++// applied or saved; a no-op outside embedded mode.
++func (d *Daemon) sanitizeEmbedded(cfg *config.Config) error {
++	if !d.embedded {
++		return nil
++	}
++	return cfg.SanitizeEmbedded()
++}
++
++var errEmbeddedOff = errors.New("not available in embedded mode: the parent app owns this")
+diff --git a/core/internal/service/embedded_test.go b/core/internal/service/embedded_test.go
+new file mode 100644
+index 0000000..14a94cc
+--- /dev/null
++++ b/core/internal/service/embedded_test.go
+@@ -0,0 +1,189 @@
++package service
++
++import (
++	"bytes"
++	"path/filepath"
++	"strings"
++	"testing"
++
++	"github.com/armanlife/arman-vpn-client/core/internal/config"
++	"github.com/armanlife/arman-vpn-client/core/internal/logx"
++)
++
++// The embedded daemon sanitizes a config that asks for everything the
++// mode forbids, keeps its dashboard private, opens its SOCKS endpoint
++// with the config's login, and forces the switches off again on a
++// settings update.
++func TestEmbeddedDaemonSanitizesAndFailsClosed(t *testing.T) {
++	paths, err := ResolveDataPaths(filepath.Join(t.TempDir(), "data"))
++	if err != nil {
++		t.Fatal(err)
++	}
++	cfg := config.Default()
++	cfg.Proxy.Listen = "0.0.0.0:2080"
++	cfg.Proxy.Username = "parent"
++	cfg.Proxy.Password = "secret"
++	cfg.Dashboard.Listen = "0.0.0.0:2081"
++	cfg.Routing.Enabled = true
++	cfg.Routing.WarpOtherPorts = true
++	cfg.Network.WarpEnabled = true
++	cfg.Network.WarpOnly = true
++	cfg.Network.UpstreamProxyEnabled = true
++	cfg.Network.UpstreamProxy = "127.0.0.1:1080"
++	cfg.Network.APIRelay = "https://relay.example/?key=secret"
++	cfg.Network.APIRelayEnabled = true
++	cfg.Network.SharedRelayEnabled = true
++	cfg.Network.GuardianEndpoint = "https://guardian.example/"
++	cfg.Network.Edge = "192.0.2.0/24"
++	cfg.Network.UpstreamProxyUsername = "upstream-user"
++	cfg.Network.UpstreamProxyPassword = "upstream-secret"
++	cfg.DNS.Servers = []string{"192.0.2.53"}
++	cfg.DNS.FallbackToSystem = true
++	cfg.Logging.Verbose = true
++	cfg.SystemProxy.Mode = config.SystemProxyTun
++	if err := config.Save(paths.Config, cfg); err != nil {
++		t.Fatal(err)
++	}
++
++	d, err := NewEmbeddedDaemon(paths, true)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if !d.Embedded() || !d.privateDashboard || !d.tokenOnly.Load() {
++		t.Fatal("embedded daemon does not use the private, token-only dashboard")
++	}
++	got := d.config()
++	if got.Proxy.Listen != "127.0.0.1:2080" || got.Routing.Enabled || got.Routing.WarpOtherPorts ||
++		!got.Network.WarpEnabled || got.Network.WarpOnly || got.Network.UpstreamProxyEnabled ||
++		!got.Network.APIRelayEnabled || !got.Network.SharedRelayEnabled ||
++		got.SystemProxy.Mode != config.SystemProxyClear || got.Proxy.IdleSleep != 0 {
++		t.Fatalf("config not sanitized: %+v", got)
++	}
++	if got.Network.GuardianEndpoint != "https://vpn.mozilla.org" || got.Network.Edge != "" ||
++		!got.DNS.FallbackToSystem || got.Logging.Verbose || logx.Verbose.Load() {
++		t.Fatalf("guardian/edge/dns/verbose not forced: %+v dns=%+v logging=%+v", got.Network, got.DNS, got.Logging)
++	}
++	if len(got.DNS.Servers) != len(config.DefaultDNSServers) || got.DNS.Servers[0] != config.DefaultDNSServers[0] {
++		t.Fatalf("dns servers not forced to the defaults: %v", got.DNS.Servers)
++	}
++	// A backup would hand the token holder the SOCKS login and the
++	// accounts' secret key; embedded mode refuses it.
++	var backup bytes.Buffer
++	if err := d.writeBackup(&backup); err == nil {
++		t.Fatal("embedded mode wrote a backup with secrets")
++	}
++
++	addr, err := d.OpenEmbeddedSocks()
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer d.CloseTunListener()
++	if !strings.HasPrefix(addr, "127.0.0.1:") {
++		t.Fatalf("embedded SOCKS address %s is not loopback", addr)
++	}
++	if user, password := d.tunCredentials(); user != "parent" || password != "secret" {
++		t.Fatalf("embedded SOCKS login is %q/%q, want the config's", user, password)
++	}
++
++	// A settings update cannot turn any of it back on, nor move the
++	// SOCKS endpoint the parent was reported.
++	next := d.config()
++	next.Proxy.Listen = "0.0.0.0:9999"
++	next.Proxy.Username = "other"
++	// A dashboard login named without its password is cleared, not
++	// refused: embedded mode has none.
++	next.Dashboard.Username = "panel"
++	next.Routing.Enabled = true
++	next.Routing.WarpOtherPorts = true
++	next.Network.WarpEnabled = true
++	next.Network.WarpAlways = true
++	next.Network.UpstreamProxy = "127.0.0.1:1081"
++	next.Network.APIRelayEnabled = true
++	next.Network.SharedRelayEnabled = true
++	next.Network.GuardianEndpoint = "https://guardian.example/"
++	next.Network.Edge = "192.0.2.0/24"
++	// The redacted settings view sends these back empty; the stored
++	// secrets must survive the round trip.
++	next.Network.UpstreamProxyUsername = ""
++	next.Network.UpstreamProxyPassword = ""
++	next.Network.APIRelay = ""
++	next.DNS.Servers = []string{"192.0.2.53"}
++	next.DNS.FallbackToSystem = true
++	next.Logging.Verbose = true
++	next.SystemProxy.Mode = config.SystemProxySet
++	if _, err := d.updateSettings(next, nil); err != nil {
++		t.Fatal(err)
++	}
++	got = d.config()
++	if got.Proxy.Listen != "127.0.0.1:2080" || got.Proxy.Username != "parent" ||
++		got.Dashboard.Username != "" || got.Dashboard.PasswordHash != "" ||
++		got.Routing.Enabled || got.Routing.WarpOtherPorts || !got.Network.WarpEnabled ||
++		got.Network.WarpAlways || got.Network.UpstreamProxyEnabled ||
++		!got.Network.APIRelayEnabled || !got.Network.SharedRelayEnabled ||
++		got.SystemProxy.Mode != config.SystemProxyClear {
++		t.Fatalf("settings update re-enabled what embedded mode forbids: %+v", got)
++	}
++	if got.Network.GuardianEndpoint != "https://vpn.mozilla.org" || got.Network.Edge != "" ||
++		!got.DNS.FallbackToSystem || got.Logging.Verbose || logx.Verbose.Load() {
++		t.Fatalf("settings update redirected the control plane: %+v dns=%+v logging=%+v", got.Network, got.DNS, got.Logging)
++	}
++	if got.Network.UpstreamProxyPassword != "upstream-secret" || got.Network.APIRelay == "" {
++		t.Fatalf("redacted settings round trip wiped stored secrets: %+v", got.Network)
++	}
++
++	if err := d.SetSystemProxy(config.SystemProxySet); err == nil {
++		t.Fatal("embedded mode accepted the system proxy")
++	}
++	if err := d.chooseWarp(true); err == nil {
++		t.Fatal("embedded mode accepted WARP as the location")
++	}
++	// WARP as the way to Mozilla stays available in embedded mode; here
++	// it only fails because this build has no engine binary beside it.
++	if _, err := d.startWarp(t.Context()); err == nil {
++		t.Fatal("startWarp succeeded without a WARP engine binary")
++	}
++
++	for _, tc := range []struct {
++		host, port string
++		tcp, udp   bool
++	}{
++		{"example.com", "443", true, true},
++		{"example.com", "8388", false, false},
++		{"example.com", "53", false, false},
++		{"example.com", "3478", false, true},
++		{"192.168.1.1", "443", false, false},
++		{"localhost", "443", false, false},
++		{"LOCALHOST", "443", false, false},
++		{"foo.localhost", "443", false, false},
++		{"0.0.0.0", "443", false, false},
++		{"", "443", false, false},
++	} {
++		if embeddedAllows(tc.host, tc.port) != tc.tcp || embeddedAllowsUDP(tc.host, tc.port) != tc.udp {
++			t.Fatalf("%s:%s: tcp=%v udp=%v, want %v/%v", tc.host, tc.port,
++				embeddedAllows(tc.host, tc.port), embeddedAllowsUDP(tc.host, tc.port), tc.tcp, tc.udp)
++		}
++	}
++}
++
++// The embedded SOCKS endpoint is not opened for a daemon that is not in
++// embedded mode: its listener's login is the TUN's own there.
++func TestOpenEmbeddedSocksNeedsEmbeddedDaemon(t *testing.T) {
++	var d Daemon
++	if _, err := d.OpenEmbeddedSocks(); err == nil {
++		t.Fatal("a non-embedded daemon opened the embedded SOCKS listener")
++	}
++}
++
++// Without a SOCKS login the embedded daemon does not start at all.
++func TestEmbeddedDaemonNeedsSocksLogin(t *testing.T) {
++	paths, err := ResolveDataPaths(filepath.Join(t.TempDir(), "data"))
++	if err != nil {
++		t.Fatal(err)
++	}
++	if err := config.Save(paths.Config, config.Default()); err != nil {
++		t.Fatal(err)
++	}
++	if _, err := NewEmbeddedDaemon(paths, false); err == nil {
++		t.Fatal("embedded daemon started without a SOCKS login")
++	}
++}
+diff --git a/core/internal/service/engine.go b/core/internal/service/engine.go
+index b4f7785..b0cc730 100644
+--- a/core/internal/service/engine.go
++++ b/core/internal/service/engine.go
+@@ -108,9 +108,18 @@ func (d *Daemon) startEngine() (*proxyEngine, error) {
+ 	engine.idle.lastUsed, engine.idle.sleeping = engine.startedAt, engine.startedAt
+ 	routed := proxy.NewRoutedOpener(&engineUpstream{d: d, engine: engine})
+ 	routed.SetRouter(d.currentRouter())
++	// Embedded mode fails closed: through Mozilla on a port it carries,
++	// or refused (embedded.go). The router is nil there (routing is
++	// forced off), and strict also stops the direct, WARP, push, and
++	// DNS ways out the routed opener otherwise has.
++	routed.SetStrict(d.embedded)
++	routed.SetGeneral(d.embeddedGeneral())
+ 	engine.routed = routed
+ 	socks := proxy.NewSOCKSServer(routed, config.HandshakeTimeout, config.IdleTimeout, cfg.Proxy.MaxConnections)
+ 	socks.Auth = proxy.SOCKSCredentials(cfg.Proxy.Username, cfg.Proxy.Password)
++	if d.embedded {
++		socks.Allow, socks.AllowUDP = d.embeddedAllowsFor, d.embeddedAllowsUDPFor
++	}
+ 	socks.Notices = d.notices
+ 	socks.Conns, socks.Transport = d.conns, engine.currentTransport
+ 	if socks.Auth == nil && !hostIsLoopbackListen(cfg.Proxy.Listen) {
+@@ -123,6 +132,13 @@ func (d *Daemon) startEngine() (*proxyEngine, error) {
+ 	tunSOCKS.Notices = d.notices
+ 	tunSOCKS.Conns, tunSOCKS.Inbound, tunSOCKS.Transport = d.conns, "tun", engine.currentTransport
+ 	tunSOCKS.Allow, tunSOCKS.AllowUDP = d.TunnelAllows, d.TunnelAllowsUDP
++	if d.embedded {
++		// This listener is the parent app's SOCKS endpoint in embedded
++		// mode (OpenEmbeddedSocks), not a TUN's: the strict rule
++		// applies, without TunnelAllows' direct destinations.
++		tunSOCKS.Allow, tunSOCKS.AllowUDP = d.embeddedAllowsFor, d.embeddedAllowsUDPFor
++		tunSOCKS.Inbound = "embedded"
++	}
+ 	engine.tunSOCKS = tunSOCKS
+ 	if err := proxy.WriteIdleStatus(engine.statusFile, proxy.StatusSleeping); err != nil {
+ 		logx.Warn("writing status file failed path=%s err=%s", engine.statusFile, logx.Err(err))
+diff --git a/core/internal/service/paths.go b/core/internal/service/paths.go
+index 6ff447a..df79eee 100644
+--- a/core/internal/service/paths.go
++++ b/core/internal/service/paths.go
+@@ -85,12 +85,28 @@ func ResolveDataPaths(override string) (DataPaths, error) {
+ // LoadConfig loads (or creates) the config and applies its process
+ // wide settings: log detail, DNS, and the API proxy.
+ func LoadConfig(paths DataPaths, forceVerbose bool) (config.Config, error) {
++	return loadConfig(paths, forceVerbose, false)
++}
++
++// loadConfig is LoadConfig; in embedded mode the config is sanitized
++// (config.Config.SanitizeEmbedded) before anything is applied from it,
++// so a relay, an upstream proxy, or WARP named in the file never takes
++// effect even for the first request. The file itself is not rewritten:
++// the parent app writes it before each start, and the sanitized values
++// are what a later settings save writes back.
++func loadConfig(paths DataPaths, forceVerbose, embedded bool) (config.Config, error) {
+ 	config.Warn = func(message string) { logx.Warn("%s", message) }
+ 	accounts.Warn = func(message string) { logx.Warn("%s", message) }
+ 	cfg, created, err := config.Load(paths.Config)
+ 	if err != nil {
+ 		return config.Config{}, err
+ 	}
++	if embedded {
++		if err := cfg.SanitizeEmbedded(); err != nil {
++			return config.Config{}, err
++		}
++		logx.Info("embedded mode: routing, the upstream proxy, and the API relays are off, WARP is only the way to Mozilla; the listeners are loopback only")
++	}
+ 	if created {
+ 		logx.Info("created default config path=%s", paths.Config)
+ 	}
+diff --git a/core/internal/service/ping.go b/core/internal/service/ping.go
+index b5f23b3..4821386 100644
+--- a/core/internal/service/ping.go
++++ b/core/internal/service/ping.go
+@@ -320,12 +320,41 @@ func (d *Daemon) lastPings() ([]proxy.LocationPing, time.Time) {
+ 	return append([]proxy.LocationPing(nil), d.pings...), d.pingedAt
+ }
+ 
++// embeddedFastestWait bounds the fresh measurement an embedded connect
++// makes for "fastest": every location in parallel (proxy.pingParallel),
++// but the connect must not hang on it. Whatever answered within the
++// wait decides; nothing answering falls back below.
++const embeddedFastestWait = 25 * time.Second
++
+ // resolveFastestCountry returns the country code to use for
+ // proxy.country = "fastest": from a recent measurement, or measured now
+ // with token. It returns "" (the recommended location) when nothing could
+ // be measured.
++//
++// In embedded mode the measurement is always fresh, at the moment of
++// connecting: the parent app's user asked for the fastest location
++// now, on this operator, not the fastest of a measurement up to
++// pingReuseAge old taken on another network. Slow locations are not
++// skipped either (fresh), the wait is bounded, and when nothing
++// answers the last successful country is kept before the recommended
++// location, so a bad measurement never blocks the connect.
+ func (d *Daemon) resolveFastestCountry(ctx context.Context, token string) string {
+ 	results, at := d.lastPings()
++	if d.embedded {
++		measureCtx, cancel := context.WithTimeout(ctx, embeddedFastestWait)
++		fresh, _ := d.measureLocations(measureCtx, token, nil, true, PingProgress{}, warpActive.Load())
++		cancel()
++		if best, ok := proxy.FastestLocation(fresh); ok {
++			logx.Info("fastest location selected country_code=%s ping_ms=%d fresh=true", best.Code, best.PingMS)
++			return best.Code
++		}
++		if best, ok := proxy.FastestLocation(results); ok {
++			logx.Warn("no location answered the fresh latency check; keeping the last fastest country_code=%s", best.Code)
++			return best.Code
++		}
++		logx.Warn("no location answered the fresh latency check; using the recommended location")
++		return ""
++	}
+ 	if time.Since(at) > pingReuseAge {
+ 		results, _ = d.measureLocations(ctx, token, nil, false, PingProgress{}, warpActive.Load())
+ 	}
+diff --git a/core/internal/service/relaytest.go b/core/internal/service/relaytest.go
+index fd52596..4f689a0 100644
+--- a/core/internal/service/relaytest.go
++++ b/core/internal/service/relaytest.go
+@@ -359,6 +359,10 @@ func relayHealthHTTPError(resp *http.Response, body []byte) (string, string) {
+ }
+ 
+ func (s *dashboardServer) handleRelayTest(w http.ResponseWriter, r *http.Request) {
++	if s.d.embedded {
++		writeError(w, http.StatusConflict, errEmbeddedOff.Error())
++		return
++	}
+ 	var in struct {
+ 		URL    *string `json:"url"`
+ 		Stream bool    `json:"stream"`
+diff --git a/core/internal/service/routing.go b/core/internal/service/routing.go
+index d0c8230..edae65c 100644
+--- a/core/internal/service/routing.go
++++ b/core/internal/service/routing.go
+@@ -360,6 +360,10 @@ func (s *dashboardServer) handleRouting(w http.ResponseWriter, r *http.Request)
+ // handleRoutingUpdate downloads the lists now (also while routing is off,
+ // so they are ready when it is turned on) and reports the new state.
+ func (s *dashboardServer) handleRoutingUpdate(w http.ResponseWriter, r *http.Request) {
++	if s.d.embedded {
++		writeError(w, http.StatusConflict, errEmbeddedOff.Error())
++		return
++	}
+ 	if err := s.d.updateRoutingLists(); err != nil {
+ 		writeError(w, http.StatusBadGateway, err.Error())
+ 		return
+@@ -399,6 +403,15 @@ func (s *dashboardServer) handleRoutingTest(w http.ResponseWriter, r *http.Reque
+ 
+ func (d *Daemon) testDestination(ctx context.Context, host, port string) destinationTest {
+ 	out := destinationTest{Host: host, Port: port, Route: routing.Proxy.String()}
++	if d.embedded {
++		// The strict rule decides, not the routing settings: through
++		// Mozilla on a port it carries, or refused. The special ways
++		// through below (GitHub's SSH, Google's push server, DNS
++		// answered here, WARP for other ports) do not exist here.
++		out.Note = "Embedded mode: through Mozilla on a port it carries, or refused; never directly or through WARP."
++		out.PortRefused = port != "" && !embeddedAllows(host, port)
++		return out
++	}
+ 	cfg := d.config().Routing
+ 	router := d.currentRouter()
+ 	switch {
+diff --git a/core/internal/service/signin_proxy.go b/core/internal/service/signin_proxy.go
+index a4c5eff..f9cdff5 100644
+--- a/core/internal/service/signin_proxy.go
++++ b/core/internal/service/signin_proxy.go
+@@ -1,6 +1,8 @@
+ package service
+ 
+ import (
++	"context"
++	"net"
+ 	"net/http"
+ 	"sync"
+ 
+@@ -18,13 +20,35 @@ type signInProxy struct {
+ 	server *signinproxy.Server
+ }
+ 
++// dialSignIn connects to a sign-in host the way the control plane does,
++// and through WARP when that fails: before the first account there is no
++// VPN connection to have decided the way to Mozilla (connectWithWarp),
++// so on a network that blocks Mozilla's servers the sign-in page itself
++// would never load. WARP then carries the connections to Mozilla until
++// the network changes, as after a connection that needed it.
++func (d *Daemon) dialSignIn(ctx context.Context, network, address string) (net.Conn, error) {
++	conn, err := controlplane.DialContext(ctx, network, address)
++	if err == nil || ctx.Err() != nil {
++		return conn, err
++	}
++	n := d.config().Network
++	if !warpWanted(n) || warpActive.Load() {
++		return nil, err
++	}
++	logx.Warn("sign-in proxy could not connect directly; trying through WARP target=%s err=%s", address, logx.Err(err))
++	if !d.useWarp(ctx, n) {
++		return nil, err
++	}
++	return controlplane.DialContext(ctx, network, address)
++}
++
+ // open starts the proxy when it does not run (on preferredPort if it can),
+ // arms it, and returns its address.
+-func (p *signInProxy) open(preferredPort int) (string, error) {
++func (p *signInProxy) open(preferredPort int, dial signinproxy.DialFunc) (string, error) {
+ 	p.mu.Lock()
+ 	defer p.mu.Unlock()
+ 	if p.server == nil {
+-		server, err := signinproxy.Listen(preferredPort, controlplane.DialContext)
++		server, err := signinproxy.Listen(preferredPort, dial)
+ 		if err != nil {
+ 			return "", err
+ 		}
+@@ -70,7 +94,7 @@ func (s *dashboardServer) handleSignInProxyOpen(w http.ResponseWriter, r *http.R
+ 	if !readJSON(w, r, &in) {
+ 		return
+ 	}
+-	address, err := s.d.signInProxy.open(in.Port)
++	address, err := s.d.signInProxy.open(in.Port, s.d.dialSignIn)
+ 	if err != nil {
+ 		writeError(w, http.StatusInternalServerError, "starting the sign-in proxy: "+err.Error())
+ 		return
+diff --git a/core/internal/service/upstreamtest.go b/core/internal/service/upstreamtest.go
+index 99c401e..9cd5d9e 100644
+--- a/core/internal/service/upstreamtest.go
++++ b/core/internal/service/upstreamtest.go
+@@ -45,6 +45,10 @@ type upstreamTestResult struct {
+ }
+ 
+ func (s *dashboardServer) handleUpstreamTest(w http.ResponseWriter, r *http.Request) {
++	if s.d.embedded {
++		writeError(w, http.StatusConflict, errEmbeddedOff.Error())
++		return
++	}
+ 	var in upstreamTestRequest
+ 	if err := json.NewDecoder(io.LimitReader(r.Body, 8<<10)).Decode(&in); err != nil {
+ 		writeError(w, http.StatusBadRequest, "invalid request body")
+diff --git a/core/internal/service/warp.go b/core/internal/service/warp.go
+index f258631..c936272 100644
+--- a/core/internal/service/warp.go
++++ b/core/internal/service/warp.go
+@@ -94,6 +94,9 @@ func warpOnly(n config.Network) bool {
+ // chooseWarp chooses WARP for now (warpChosen), or leaves it, and connects
+ // again on the choice when it changed.
+ func (d *Daemon) chooseWarp(on bool) error {
++	if on && d.embedded {
++		return errEmbeddedOff
++	}
+ 	if on && !warp.Available() {
+ 		return errors.New("the WARP engine is not part of this build")
+ 	}
+@@ -481,6 +484,10 @@ type warpTestResult struct {
+ // the test when it does not run, and stopping it again afterwards when it
+ // is not carrying the connections.
+ func (s *dashboardServer) handleWarpTest(w http.ResponseWriter, r *http.Request) {
++	if s.d.embedded {
++		writeError(w, http.StatusConflict, errEmbeddedOff.Error())
++		return
++	}
+ 	if !warp.Available() {
+ 		writeError(w, http.StatusConflict, "the WARP engine is not part of this build")
+ 		return
+@@ -737,7 +744,9 @@ func (s *dashboardServer) handleWarpClear(w http.ResponseWriter, r *http.Request
+ 
+ // startWarp starts the WARP engine, unless it runs, readied for this
+ // network's operator by the profile (evasion.Networks.Start), which may
+-// put what worked there before in front.
++// put what worked there before in front. Embedded mode keeps it: WARP
++// there is only the way to Mozilla, never a way out for chained traffic
++// (the strict SOCKS rule, embedded.go).
+ func (d *Daemon) startWarp(ctx context.Context) (string, error) {
+ 	if addr := warp.Default.Address(); addr != "" {
+ 		return addr, nil
+diff --git a/core/internal/service/warp_watch.go b/core/internal/service/warp_watch.go
+index 71971fc..1fa7a6d 100644
+--- a/core/internal/service/warp_watch.go
++++ b/core/internal/service/warp_watch.go
+@@ -43,6 +43,32 @@ const (
+ 	warpCheckFresh = time.Minute
+ )
+ 
++// In embedded mode the parent app's whole traffic rides this session, and
++// the operator under it can change without the core seeing it (another
++// SIM): a way that stopped carrying must be left sooner than the
++// standalone app's spacing, or every connection of the parent stalls
++// behind it for minutes (seen on Irancell, 2026-12-31, while the same
++// build worked on Samantel).
++const (
++	embeddedPathActSpacing = 45 * time.Second
++	embeddedWarpCheckFresh = 30 * time.Second
++	embeddedWarpCheckWait  = 6 * time.Second
++)
++
++func (d *Daemon) pathActSpacing() time.Duration {
++	if d.embedded {
++		return embeddedPathActSpacing
++	}
++	return pathActSpacing
++}
++
++func (d *Daemon) warpCheckFresh() time.Duration {
++	if d.embedded {
++		return embeddedWarpCheckFresh
++	}
++	return warpCheckFresh
++}
++
+ // pathWatch is what the watch keeps.
+ type pathWatch struct {
+ 	mu sync.Mutex
+@@ -72,10 +98,10 @@ func (d *Daemon) blameServer(err error) bool {
+ 	w.mu.Lock()
+ 	defer w.mu.Unlock()
+ 	if viaWarp {
+-		if now.Sub(w.warpOK) < warpCheckFresh {
++		if now.Sub(w.warpOK) < d.warpCheckFresh() {
+ 			return true
+ 		}
+-		if !w.checking && now.Sub(w.changed) >= pathActSpacing {
++		if !w.checking && now.Sub(w.changed) >= d.pathActSpacing() {
+ 			w.checking = true
+ 			go d.checkWarpWay()
+ 		}
+@@ -88,7 +114,7 @@ func (d *Daemon) blameServer(err error) bool {
+ 		}
+ 	}
+ 	w.fails = append(recent, now)
+-	if len(w.fails) >= pathStrikes && now.Sub(w.changed) >= pathActSpacing && d.hasController() {
++	if len(w.fails) >= pathStrikes && now.Sub(w.changed) >= d.pathActSpacing() && d.hasController() {
+ 		w.fails, w.changed = nil, now
+ 		logx.Warn("Mozilla's servers failed %d times within %s directly; connecting again, through WARP if directly does not work err=%s", pathStrikes, pathWindow, logx.Err(err))
+ 		go d.changeWay(false)
+@@ -99,7 +125,7 @@ func (d *Daemon) blameServer(err error) bool {
+ // checkWarpWay asks Cloudflare through WARP alone whether WARP carries
+ // anything, and changes the way when it does not.
+ func (d *Daemon) checkWarpWay() {
+-	ok, reason := warpCarries()
++	ok, reason := warpCarries(d.warpCheckWait())
+ 	w := &d.pathWatch
+ 	w.mu.Lock()
+ 	w.checking = false
+@@ -117,14 +143,21 @@ func (d *Daemon) checkWarpWay() {
+ 	d.changeWay(true)
+ }
+ 
++func (d *Daemon) warpCheckWait() time.Duration {
++	if d.embedded {
++		return embeddedWarpCheckWait
++	}
++	return warpCheckWait
++}
++
+ // warpCarries reports whether a request to Cloudflare gets through the
+ // WARP engine now, and why not.
+-var warpCarries = func() (bool, string) {
++var warpCarries = func(wait time.Duration) (bool, string) {
+ 	addr := warp.Default.Address()
+ 	if addr == "" {
+ 		return false, "the engine is not running"
+ 	}
+-	ctx, cancel := context.WithTimeout(context.Background(), warpCheckWait)
++	ctx, cancel := context.WithTimeout(context.Background(), wait)
+ 	defer cancel()
+ 	out := traceThrough(ctx, socksDial(addr))
+ 	return out.OK, out.Error
+@@ -180,10 +213,17 @@ func (d *Daemon) watchDirect(key string) {
+ 	go func() {
+ 		defer d.directWatch.Store(false)
+ 		for {
++			every := directCheckEvery
++			if d.embedded && every > 5*time.Minute {
++				// The operator under the parent app changes without the
++				// core seeing it; a direct way that works again should
++				// be noticed in minutes, not half an hour.
++				every = 5 * time.Minute
++			}
+ 			select {
+ 			case <-d.stop:
+ 				return
+-			case <-time.After(directCheckEvery):
++			case <-time.After(every):
+ 			}
+ 			n := d.config().Network
+ 			if d.networkChanges.Load() != change || !warpActive.Load() || d.isOff() ||
+diff --git a/core/internal/service/warp_watch_test.go b/core/internal/service/warp_watch_test.go
+index ea8f403..fa500fa 100644
+--- a/core/internal/service/warp_watch_test.go
++++ b/core/internal/service/warp_watch_test.go
+@@ -140,7 +140,7 @@ func fakeCarries(t *testing.T, ok bool) {
+ 	t.Helper()
+ 	old := warpCarries
+ 	t.Cleanup(func() { warpCarries = old })
+-	warpCarries = func() (bool, string) { return ok, "test" }
++	warpCarries = func(time.Duration) (bool, string) { return ok, "test" }
+ }
+ 
+ // Through a WARP that carries nothing, a server's failure is not the

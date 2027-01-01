@@ -1,6 +1,7 @@
 package com.v2ray.ang.handler
 
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.core.ArmanCoreManager
 import com.v2ray.ang.dto.CertSha256Request
 import com.v2ray.ang.dto.CertSha256Result
 import com.v2ray.ang.dto.entities.ProfileItem
@@ -15,6 +16,13 @@ object CertificateFingerprintManager {
     private const val TIMEOUT_MS = 5000L
 
     fun fetchForManualFill(profile: ProfileItem): String? {
+        // This dials the profile's server directly (and resolves its name
+        // here first): in Firefox VPN mode that probe would leak outside
+        // the chain, so it is refused instead.
+        if (ArmanCoreManager.isFirefoxEnabled()) {
+            LogUtil.w(AppConfig.TAG, "Certificate fingerprint probe refused in Firefox VPN mode")
+            return null
+        }
         val request = buildRequest(profile) ?: return null
         // alpn can be "h2,http/1.1" so need to split by parts
         val alpn = profile.alpn.orEmpty().split(",").map { it.trim() }

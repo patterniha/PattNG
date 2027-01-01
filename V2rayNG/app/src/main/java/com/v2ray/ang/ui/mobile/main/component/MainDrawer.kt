@@ -19,14 +19,21 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
+import com.v2ray.ang.core.ArmanCoreManager
 import com.v2ray.ang.ui.mobile.compose.AppDivider
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 
@@ -36,6 +43,7 @@ enum class MainDestination(@DrawableRes val iconRes: Int, @StringRes val labelRe
     Routing(R.drawable.ic_routing_24dp, R.string.routing_settings_title),
     UserAssets(R.drawable.ic_file_24dp, R.string.title_user_asset_setting),
     Settings(R.drawable.ic_settings_24dp, R.string.title_settings),
+    FirefoxVpn(R.drawable.ic_privacy_24dp, R.string.title_arman_settings),
     // PattNG: the PattNG Telegram channel, moved here from About, takes the place of upstream's Promotion.
     TelegramChannel(R.drawable.ic_telegram_24dp, R.string.title_tg_channel),
     Logcat(R.drawable.ic_logcat_24dp, R.string.title_logcat),
@@ -49,7 +57,8 @@ internal val primaryDrawerItems = listOf(
     MainDestination.PerAppProxy,
     MainDestination.Routing,
     MainDestination.UserAssets,
-    MainDestination.Settings
+    MainDestination.Settings,
+    MainDestination.FirefoxVpn
 )
 
 internal val drawerItems = primaryDrawerItems + listOf(
@@ -100,6 +109,13 @@ fun MainDrawerContent(drawerState: DrawerState, onNavigate: (MainDestination) ->
                     )
                 }
             }
+            // The Firefox VPN row carries its own switch: flipping it
+            // turns the feature on/off in the picked mode, tapping the
+            // row itself opens its dedicated settings page.
+            var firefoxEnabled by remember { mutableStateOf(ArmanCoreManager.isEnabled()) }
+            LaunchedEffect(drawerState.isOpen) {
+                if (drawerState.isOpen) firefoxEnabled = ArmanCoreManager.isEnabled()
+            }
             drawerItems.forEachIndexed { index, item ->
                 if (index == primaryDrawerItems.size) AppDivider()
                 NavigationDrawerItem(
@@ -107,6 +123,17 @@ fun MainDrawerContent(drawerState: DrawerState, onNavigate: (MainDestination) ->
                     selected = false,
                     onClick = { onNavigate(item) },
                     icon = { Icon(painterResource(item.iconRes), contentDescription = null) },
+                    badge = if (item == MainDestination.FirefoxVpn) {
+                        {
+                            Switch(
+                                checked = firefoxEnabled,
+                                onCheckedChange = {
+                                    firefoxEnabled = it
+                                    ArmanCoreManager.setEnabled(it)
+                                }
+                            )
+                        }
+                    } else null,
                     modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
                 )
             }
