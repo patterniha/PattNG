@@ -860,4 +860,10 @@
     <string name="action_back">Voltar</string>
     <string name="action_more">Mais</string>
     <string name="action_clear">Limpar</string>
+
+    <!-- Automatic configuration failover -->
+    <string name="title_pref_auto_failover_enabled">Troca automática de configuração</string>
+    <string name="summary_pref_auto_failover_enabled">Verifica o perfil ativo e muda para um perfil acessível do mesmo grupo após falhas repetidas. Retorna ao perfil selecionado originalmente quando ele se recuperar. Nenhuma troca ocorre se nenhum perfil alternativo conseguir se conectar.</string>
+    <string name="title_pref_auto_failover_interval">Intervalo da verificação de conexão (segundos)</string>
+    <string name="title_pref_auto_failover_failures">Falhas antes de trocar</string>
 </resources>

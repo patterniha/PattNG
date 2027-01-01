@@ -861,4 +861,10 @@
     <string name="action_more">قلوه</string>
     <string name="action_clear">روفتن</string>
     <string name="connection_connected_tv">منپیز هڌ</string>
+
+    <!-- Automatic configuration failover -->
+    <string name="title_pref_auto_failover_enabled">تعویض خودکار کانفیگ</string>
+    <string name="summary_pref_auto_failover_enabled">اتصال پروفایل فعال را بررسی می‌کند و پس از چند شکست، به پروفایل قابل‌دسترسی دیگری در همان گروه می‌رود. پس از بازیابی پروفایل اولیه، دوباره به آن برمی‌گردد. اگر هیچ پروفایل جایگزینی متصل نشود، تغییری انجام نمی‌شود.</string>
+    <string name="title_pref_auto_failover_interval">فاصله بررسی اتصال (ثانیه)</string>
+    <string name="title_pref_auto_failover_failures">تعداد شکست پیش از تعویض</string>
 </resources>

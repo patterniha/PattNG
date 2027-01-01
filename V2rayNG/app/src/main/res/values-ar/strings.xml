@@ -869,4 +869,10 @@
     <string name="action_more">المزيد</string>
     <string name="action_clear">مسح</string>
     <string name="connection_connected_tv">متصل</string>
+
+    <!-- Automatic configuration failover -->
+    <string name="title_pref_auto_failover_enabled">التبديل التلقائي للإعدادات</string>
+    <string name="summary_pref_auto_failover_enabled">يراقب الملف النشط وينتقل إلى ملف يمكن الوصول إليه ضمن المجموعة نفسها بعد تكرار الفشل. ويعود إلى الملف المحدد أصلاً بعد تعافيه. لن يحدث تبديل إذا لم يتمكن أي ملف بديل من الاتصال.</string>
+    <string name="title_pref_auto_failover_interval">الفاصل بين فحوص الاتصال (بالثواني)</string>
+    <string name="title_pref_auto_failover_failures">عدد حالات الفشل قبل التبديل</string>
 </resources>

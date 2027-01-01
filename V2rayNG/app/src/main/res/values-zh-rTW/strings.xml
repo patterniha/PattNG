@@ -859,4 +859,10 @@
     <string name="action_more">更多</string>
     <string name="action_clear">清除</string>
     <string name="connection_connected_tv">已連線</string>
+
+    <!-- Automatic configuration failover -->
+    <string name="title_pref_auto_failover_enabled">自動切換設定</string>
+    <string name="summary_pref_auto_failover_enabled">監測目前的設定，連續連線失敗後切換至同一群組中可連線的設定。原先選取的設定恢復後會自動切回。若沒有其他設定能夠連線，就不會切換。</string>
+    <string name="title_pref_auto_failover_interval">連線檢查間隔（秒）</string>
+    <string name="title_pref_auto_failover_failures">切換前的失敗次數</string>
 </resources>

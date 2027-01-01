@@ -865,4 +865,10 @@
     <string name="action_more">Ещё</string>
     <string name="action_clear">Очистить</string>
     <string name="connection_connected_tv">Соединено</string>
+
+    <!-- Automatic configuration failover -->
+    <string name="title_pref_auto_failover_enabled">Автоматическое переключение конфигурации</string>
+    <string name="summary_pref_auto_failover_enabled">Проверяет активный профиль и после нескольких неудач переключается на доступный профиль из той же группы. Когда исходный профиль восстановится, приложение вернётся к нему. Если ни один профиль не подключается, переключения не будет.</string>
+    <string name="title_pref_auto_failover_interval">Интервал проверки соединения (секунды)</string>
+    <string name="title_pref_auto_failover_failures">Количество сбоев до переключения</string>
 </resources>

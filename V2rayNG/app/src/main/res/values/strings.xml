@@ -871,4 +871,10 @@
     <string name="action_more">More</string>
     <string name="action_clear">Clear</string>
     <string name="connection_connected_tv">Connected</string>
+
+    <!-- Automatic configuration failover -->
+    <string name="title_pref_auto_failover_enabled">Automatic config failover</string>
+    <string name="summary_pref_auto_failover_enabled">Monitor the active profile and switch to a reachable profile in the same group after repeated failures. Restore the originally selected profile after it recovers. No switch occurs when no alternate profile can connect.</string>
+    <string name="title_pref_auto_failover_interval">Health check interval (seconds)</string>
+    <string name="title_pref_auto_failover_failures">Failures before switching</string>
 </resources>

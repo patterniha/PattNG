@@ -30,6 +30,7 @@ import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.service.DialerNativeService
 import com.v2ray.ang.service.DialerWebviewService
 import com.v2ray.ang.service.NetworkMonitor
+import com.v2ray.ang.service.ProfileDelayTester
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.CancellationException
@@ -37,6 +38,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
@@ -47,6 +49,7 @@ import libv2ray.CoreController
 import libv2ray.ProcessFinder
 import java.lang.ref.SoftReference
 import java.net.InetSocketAddress
+import java.util.UUID
 
 object CoreServiceManager {
 
@@ -55,6 +58,9 @@ object CoreServiceManager {
     private val coreController: CoreController = CoreNativeManager.newCoreController(CoreCallback())
     private val mMsgReceive = ReceiveMessageHandler()
     private var currentConfig: ProfileItem? = null
+    @Volatile
+    private var currentConfigGuid: String? = null
+
 
     /** The Aether core the running configuration depends on, null when it has no Aether outbound. */
     private var currentAether: AetherCore? = null
@@ -76,6 +82,15 @@ object CoreServiceManager {
     private var startsUnderWay = 0
 
     private val connectionTestScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Owns automatic profile checks for the active service/monitor pair. */
+    private var automaticFailoverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var automaticFailoverJob: Job? = null
+    private var automaticFailoverPreferredGuid: String? = null
+    private var automaticFailoverFallbackGuid: String? = null
+    private var automaticFailoverFailureCount = 0
+    private var automaticFailoverPreferredSuccessCount = 0
+    private var automaticFailoverLastPreferredProbeAt = 0L
 
     /** Owns the Aether warm-up wait; cancelled on every start and stop so a stale wait cannot report. */
     private val aetherScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -347,6 +362,7 @@ object CoreServiceManager {
         if (!isRunning()) {
             error("Core failed to start")
         }
+        currentConfigGuid = guid
 
         // The Aether core dials out through an inbound of Xray, which listens once the start returns, so
         // the core starts after it rather than spending its first dials on a port nobody listens on yet.
@@ -445,6 +461,8 @@ object CoreServiceManager {
      * @return True if the core was stopped successfully, false otherwise.
      */
     fun stopCoreLoop(): Boolean {
+        stopAutomaticFailover()
+        currentConfigGuid = null
         connectionTestScope.coroutineContext.cancelChildren()
         val service = getService() ?: return false
 
@@ -494,15 +512,239 @@ object CoreServiceManager {
         if (networkMonitor != null) return
 
         val connectivity = service.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
-        // PattNG: the name alone, so that a monitor left registered does not keep the service alive.
         val runMode = service.javaClass.simpleName
-        networkMonitor = NetworkMonitor(
+        val monitor = NetworkMonitor(
             connectivity = connectivity,
             onUnderlyingNetworksChanged = { networks -> serviceControl?.get()?.setUnderlyingNetworks(networks) },
-            claimHandover = { monitor -> claimReload(askedBy = monitor) },
-            onHandover = { monitor -> reloadCore(askedBy = monitor) },
+            claimHandover = { askingMonitor -> claimReload(askedBy = askingMonitor) },
+            onHandover = { askingMonitor -> reloadCore(askedBy = askingMonitor) },
             describe = { "$runMode, guid=${MmkvManager.getSelectServer()}" },
-        ).also { it.register() }
+        )
+        // Publish ownership before register(): Android may deliver a callback as soon as it registers.
+        networkMonitor = monitor
+        monitor.register()
+        startAutomaticFailover(service, monitor)
+    }
+
+    private fun automaticFailoverIntervalSeconds(): Long =
+        MmkvManager.decodeSettingsString(AppConfig.PREF_AUTO_FAILOVER_INTERVAL, "30")
+            ?.toLongOrNull()?.coerceIn(10L, 300L) ?: 30L
+
+    private fun automaticFailoverFailureThreshold(): Int =
+        MmkvManager.decodeSettingsString(AppConfig.PREF_AUTO_FAILOVER_FAILURES, "2")
+            ?.toIntOrNull()?.coerceIn(1, 5) ?: 2
+
+    private fun startAutomaticFailover(service: Service, monitor: NetworkMonitor) {
+        stopAutomaticFailover()
+        automaticFailoverPreferredGuid = MmkvManager.getSelectServer()
+        automaticFailoverJob = automaticFailoverScope.launch {
+            while (isActive && networkMonitor === monitor) {
+                delay(automaticFailoverIntervalSeconds() * 1000L)
+                if (!MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_FAILOVER_ENABLED, false)) {
+                    automaticFailoverFailureCount = 0
+                    automaticFailoverPreferredSuccessCount = 0
+                    continue
+                }
+                try {
+                    checkAutomaticFailover(service, monitor)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    LogUtil.e(
+                        AppConfig.TAG,
+                        "AutomaticFailover: ${service.javaClass.simpleName}, guid=${currentConfigGuid.orEmpty()}, health check failed",
+                        e,
+                    )
+                }
+            }
+        }
+    }
+
+    /** Cancels every pending check before a service stop or a new monitor takes ownership. */
+    private fun stopAutomaticFailover() {
+        automaticFailoverJob?.cancel()
+        automaticFailoverJob = null
+        automaticFailoverScope.cancel()
+        automaticFailoverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        automaticFailoverPreferredGuid = null
+        automaticFailoverFallbackGuid = null
+        automaticFailoverFailureCount = 0
+        automaticFailoverPreferredSuccessCount = 0
+        automaticFailoverLastPreferredProbeAt = 0L
+    }
+
+    private fun ownsAutomaticFailover(monitor: NetworkMonitor): Boolean =
+        networkMonitor === monitor && isRunning() && !isReloading
+
+    private suspend fun checkAutomaticFailover(service: Service, monitor: NetworkMonitor) {
+        if (!ownsAutomaticFailover(monitor)) return
+
+        val activeGuid = currentConfigGuid ?: return
+        val selectedGuid = MmkvManager.getSelectServer() ?: return
+        if (selectedGuid != activeGuid) {
+            // A manual selection takes precedence over a previous automatic fallback.
+            automaticFailoverPreferredGuid = selectedGuid
+            automaticFailoverFallbackGuid = null
+            automaticFailoverFailureCount = 0
+            automaticFailoverPreferredSuccessCount = 0
+            return
+        }
+
+        val activeConfig = currentConfig ?: return
+        if (currentAether != null && !AetherCoreManager.awaitListening(AetherDelayTester.TEST_BUDGET_MS)) {
+            return
+        }
+
+        val activeDelay = measureCurrentConnectionDelay(service, activeGuid)
+        if (!ownsAutomaticFailover(monitor)) return
+        if (activeDelay >= 0L) {
+            automaticFailoverFailureCount = 0
+            restorePreferredIfHealthy(service, monitor, activeGuid)
+            return
+        }
+
+        automaticFailoverFailureCount++
+        if (!AutomaticFailoverPolicy.shouldFailOver(
+                automaticFailoverFailureCount,
+                automaticFailoverFailureThreshold(),
+            )
+        ) {
+            return
+        }
+
+        val subscriptionId = activeConfig.subscriptionId.ifBlank { AppConfig.DEFAULT_SUBSCRIPTION_ID }
+        val groupGuids = MmkvManager.decodeServerList(subscriptionId)
+        val candidates = AutomaticFailoverPolicy.candidateOrder(groupGuids, activeGuid)
+        if (candidates.isEmpty()) {
+            automaticFailoverFailureCount = 0
+            return
+        }
+
+        for (candidateGuid in candidates) {
+            if (!ownsAutomaticFailover(monitor)) return
+            val candidateConfig = MmkvManager.decodeServerConfig(candidateGuid) ?: continue
+            val candidateSubscription = candidateConfig.subscriptionId.ifBlank { AppConfig.DEFAULT_SUBSCRIPTION_ID }
+            if (candidateSubscription != subscriptionId) continue
+
+            val candidateDelay = try {
+                ProfileDelayTester.measure(service, candidateGuid, UUID.randomUUID().toString())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LogUtil.w(
+                    AppConfig.TAG,
+                    "AutomaticFailover: ${service.javaClass.simpleName}, candidate=$candidateGuid, profile probe failed",
+                    e,
+                )
+                -1L
+            }
+
+            if (candidateDelay >= 0L) {
+                val preferredGuid = automaticFailoverPreferredGuid ?: activeGuid
+                if (switchAutomaticFailoverProfile(monitor, candidateGuid)) {
+                    automaticFailoverPreferredGuid = preferredGuid
+                    automaticFailoverFallbackGuid = candidateGuid.takeIf { it != preferredGuid }
+                    automaticFailoverFailureCount = 0
+                    automaticFailoverPreferredSuccessCount = 0
+                    automaticFailoverLastPreferredProbeAt = 0L
+                    LogUtil.i(
+                        AppConfig.TAG,
+                        "AutomaticFailover: switched ${service.javaClass.simpleName} from $activeGuid to $candidateGuid",
+                    )
+                }
+                return
+            }
+        }
+
+        // No candidate passed its own probe. A device-wide internet outage therefore cannot cause
+        // a blind rotation through the group.
+        automaticFailoverFailureCount = 0
+        LogUtil.w(
+            AppConfig.TAG,
+            "AutomaticFailover: no reachable profile in group=$subscriptionId, active=$activeGuid; keeping selection",
+        )
+    }
+
+    private fun measureCurrentConnectionDelay(service: Service, activeGuid: String): Long {
+        val urls = listOf(
+            SettingsManager.getDelayTestUrl(),
+            SettingsManager.getDelayTestUrl(true),
+        ).filter { it.isNotBlank() }.distinct()
+        for (url in urls) {
+            try {
+                val delay = coreController.measureDelay(url)
+                if (delay >= 0L) return delay
+            } catch (e: Exception) {
+                LogUtil.w(
+                    AppConfig.TAG,
+                    "AutomaticFailover: ${service.javaClass.simpleName}, active=$activeGuid, live probe failed",
+                    e,
+                )
+            }
+        }
+        return -1L
+    }
+
+    private suspend fun restorePreferredIfHealthy(
+        service: Service,
+        monitor: NetworkMonitor,
+        activeGuid: String,
+    ) {
+        val preferredGuid = automaticFailoverPreferredGuid ?: return
+        if (automaticFailoverFallbackGuid != activeGuid || preferredGuid == activeGuid) return
+
+        // Retry the preferred profile less often than the active one to avoid extra native probes.
+        val retryEveryMs = maxOf(automaticFailoverIntervalSeconds() * 3L, 60L) * 1000L
+        val now = System.currentTimeMillis()
+        if (now - automaticFailoverLastPreferredProbeAt < retryEveryMs) return
+        automaticFailoverLastPreferredProbeAt = now
+
+        val preferredDelay = try {
+            ProfileDelayTester.measure(service, preferredGuid, UUID.randomUUID().toString())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            LogUtil.w(
+                AppConfig.TAG,
+                "AutomaticFailover: ${service.javaClass.simpleName}, preferred=$preferredGuid, recovery probe failed",
+                e,
+            )
+            -1L
+        }
+        if (preferredDelay >= 0L) {
+            automaticFailoverPreferredSuccessCount++
+        } else {
+            automaticFailoverPreferredSuccessCount = 0
+        }
+
+        if (AutomaticFailoverPolicy.shouldRestorePreferred(
+                activeGuid,
+                preferredGuid,
+                automaticFailoverPreferredSuccessCount,
+            ) && ownsAutomaticFailover(monitor)
+        ) {
+            if (switchAutomaticFailoverProfile(monitor, preferredGuid)) {
+                automaticFailoverFallbackGuid = null
+                automaticFailoverFailureCount = 0
+                automaticFailoverPreferredSuccessCount = 0
+                automaticFailoverLastPreferredProbeAt = 0L
+                LogUtil.i(
+                    AppConfig.TAG,
+                    "AutomaticFailover: restored preferred profile $preferredGuid from $activeGuid",
+                )
+            }
+        }
+    }
+
+    private fun switchAutomaticFailoverProfile(monitor: NetworkMonitor, targetGuid: String): Boolean {
+        if (!ownsAutomaticFailover(monitor) || !claimReload(monitor)) return false
+        val previousGuid = currentConfigGuid ?: MmkvManager.getSelectServer()
+        MmkvManager.setSelectServer(targetGuid)
+        val switched = reloadCore(askedBy = monitor)
+        if (!switched && previousGuid != null) {
+            MmkvManager.setSelectServer(previousGuid)
+        }
+        return switched
     }
 
     /**
