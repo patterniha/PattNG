@@ -861,4 +861,10 @@
     <string name="action_more">আরও</string>
     <string name="action_clear">সাফ করুন</string>
     <string name="connection_connected_tv">সংযুক্ত</string>
+
+    <!-- Automatic configuration failover -->
+    <string name="title_pref_auto_failover_enabled">স্বয়ংক্রিয় কনফিগারেশন পরিবর্তন</string>
+    <string name="summary_pref_auto_failover_enabled">সক্রিয় প্রোফাইল পরীক্ষা করে এবং বারবার ব্যর্থ হলে একই গ্রুপের সংযোগযোগ্য প্রোফাইলে যায়। মূল নির্বাচিত প্রোফাইল আবার কাজ করলে সেটিতে ফিরে আসে। কোনো বিকল্প সংযোগ করতে না পারলে পরিবর্তন করা হয় না।</string>
+    <string name="title_pref_auto_failover_interval">সংযোগ পরীক্ষা করার ব্যবধান (সেকেন্ড)</string>
+    <string name="title_pref_auto_failover_failures">পরিবর্তনের আগে ব্যর্থতার সংখ্যা</string>
 </resources>

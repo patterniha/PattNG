@@ -862,4 +862,10 @@
     <string name="action_more">Daha çox</string>
     <string name="action_clear">Təmizlə</string>
     <string name="connection_connected_tv">Qoşuldu</string>
+
+    <!-- Automatic configuration failover -->
+    <string name="title_pref_auto_failover_enabled">Konfiqurasiyanın avtomatik dəyişdirilməsi</string>
+    <string name="summary_pref_auto_failover_enabled">Aktiv profili izləyir və təkrarlanan uğursuzluqlardan sonra eyni qrupdakı əlçatan profilə keçir. İlkin seçilmiş profil bərpa olunduqda ona qayıdır. Heç bir alternativ qoşula bilmirsə, dəyişiklik edilmir.</string>
+    <string name="title_pref_auto_failover_interval">Bağlantı yoxlaması intervalı (saniyə)</string>
+    <string name="title_pref_auto_failover_failures">Dəyişməzdən əvvəl uğursuz yoxlamaların sayı</string>
 </resources>

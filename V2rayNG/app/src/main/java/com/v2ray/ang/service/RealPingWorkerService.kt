@@ -115,51 +115,8 @@ class RealPingWorkerService(
         }
     }
 
-    private suspend fun startRealPing(guid: String): Long {
-        val retFailure = -1L
-
-        val config = MmkvManager.decodeServerConfig(guid) ?: return retFailure
-        // An Aether profile is measured through its core alone, unless its subscription chains it with
-        // other hops: then it is measured as the chain it runs in, as every chained profile is.
-        if (config.configType == EConfigType.AETHER && !CoreConfigContextBuilder.isChained(ProfileEntry(guid, config))) {
-            return AetherDelayTester.measure(context, guid, config, SettingsManager.getDelayTestUrl())
-        }
-
-        val configResult = CoreConfigManager.getV2rayConfig4Speedtest(context, guid)
-        if (!configResult.status) {
-            return retFailure
-        }
-        val aether = configResult.aetherCore
-        if (aether != null) {
-            // The configuration reaches the internet through an Aether outbound, so it is measured behind
-            // that core: the live session, or a test tunnel on the same port, which its Aether outbounds
-            // dial either way, and which dials out through a hop of the chain, as the session's would.
-            // Its own server is not probed: it is only reachable through that core.
-            return AetherDelayTester.measureVia(context, guid, aether, configResult.content) { _, _ ->
-                RealPingExecutionLimiter.run(config.configType) {
-                    CoreNativeManager.measureOutboundDelay(configResult.content, SettingsManager.getDelayTestUrl(), batch)
-                }
-            }
-        }
-        if (!config.configType.isComplexType()
-            && config.configType != EConfigType.HYSTERIA2
-            && config.configType != EConfigType.WIREGUARD
-            && config.alpn?.startsWith("h3") != true
-            && config.server.isNotNullEmpty()
-            && config.serverPort?.toIntOrNull() != null
-        ) {
-            val url = config.server.orEmpty()
-            val port = config.serverPort.orEmpty().toInt()
-            val tcpTime = SpeedtestManager.socketConnectTime(url, port, 1000)
-            if (tcpTime <= -1L) {
-                return retFailure
-            }
-        }
-
-        return RealPingExecutionLimiter.run(config.configType) {
-            CoreNativeManager.measureOutboundDelay(configResult.content, SettingsManager.getDelayTestUrl(), batch)
-        }
-    }
+    private suspend fun startRealPing(guid: String): Long =
+        ProfileDelayTester.measure(context, guid, batch)
 
     private fun startTcping(guid: String): Long {
         val retFailure = -1L
@@ -183,5 +140,79 @@ class RealPingWorkerService(
         }
 
         return retFailure
+    }
+}
+
+
+/**
+ * Runs the same isolated profile test used by the manual real-ping screen.
+ * The daemon uses it to validate a replacement before changing the live selection.
+ */
+internal object ProfileDelayTester {
+    suspend fun measure(context: Context, guid: String, batch: String): Long {
+        val retFailure = -1L
+        return try {
+            val config = MmkvManager.decodeServerConfig(guid) ?: return retFailure
+            val testUrls = listOf(
+                SettingsManager.getDelayTestUrl(),
+                SettingsManager.getDelayTestUrl(true),
+            ).filter { it.isNotBlank() }.distinct()
+            if (testUrls.isEmpty()) return retFailure
+
+            // Standalone Aether profiles use their own tester; chained Aether profiles are measured
+            // as the complete chain below.
+            if (config.configType == EConfigType.AETHER &&
+                !CoreConfigContextBuilder.isChained(ProfileEntry(guid, config))
+            ) {
+                for (url in testUrls) {
+                    val delay = AetherDelayTester.measure(context, guid, config, url)
+                    if (delay >= 0L) return delay
+                }
+                return retFailure
+            }
+
+            val configResult = CoreConfigManager.getV2rayConfig4Speedtest(context, guid)
+            if (!configResult.status) return retFailure
+
+            val aether = configResult.aetherCore
+            if (aether != null) {
+                for (url in testUrls) {
+                    val delay = AetherDelayTester.measureVia(context, guid, aether, configResult.content) { _, _ ->
+                        RealPingExecutionLimiter.run(config.configType) {
+                            CoreNativeManager.measureOutboundDelay(configResult.content, url, batch)
+                        }
+                    }
+                    if (delay >= 0L) return delay
+                }
+                return retFailure
+            }
+
+            if (!config.configType.isComplexType()
+                && config.configType != EConfigType.HYSTERIA2
+                && config.configType != EConfigType.WIREGUARD
+                && config.alpn?.startsWith("h3") != true
+                && config.server.isNotNullEmpty()
+                && config.serverPort?.toIntOrNull() != null
+            ) {
+                val tcpTime = SpeedtestManager.socketConnectTime(
+                    config.server.orEmpty(),
+                    config.serverPort.orEmpty().toInt(),
+                    1000,
+                )
+                if (tcpTime <= -1L) return retFailure
+            }
+
+            for (url in testUrls) {
+                val delay = RealPingExecutionLimiter.run(config.configType) {
+                    CoreNativeManager.measureOutboundDelay(configResult.content, url, batch)
+                }
+                if (delay >= 0L) return delay
+            }
+            retFailure
+        } catch (e: CancellationException) {
+            // Native measurements do not stop merely because their calling coroutine was cancelled.
+            CoreNativeManager.cancelOutboundDelays(batch)
+            throw e
+        }
     }
 }

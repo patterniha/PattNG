@@ -156,6 +156,9 @@ fun SettingsScreen(
     var ipApiUrl by rememberMmkvString(AppConfig.PREF_IP_API_URL, "")
     var autoRemoveInvalidAfterTest by rememberMmkvBool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false)
     var autoSortAfterTest by rememberMmkvBool(AppConfig.PREF_AUTO_SORT_AFTER_TEST, false)
+    var autoFailoverEnabled by rememberMmkvBool(AppConfig.PREF_AUTO_FAILOVER_ENABLED, false)
+    var autoFailoverInterval by rememberMmkvString(AppConfig.PREF_AUTO_FAILOVER_INTERVAL, "30")
+    var autoFailoverFailures by rememberMmkvString(AppConfig.PREF_AUTO_FAILOVER_FAILURES, "2")
 
     val isVpn = mode == VPN
     val hevTunEnabled = isVpn && useHevTun
@@ -604,6 +607,30 @@ fun SettingsScreen(
                     summary = stringResource(R.string.summary_pref_auto_sort_after_test),
                     checked = autoSortAfterTest,
                     onCheckedChange = { autoSortAfterTest = it }
+                )
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_pref_auto_failover_enabled),
+                    summary = stringResource(R.string.summary_pref_auto_failover_enabled),
+                    checked = autoFailoverEnabled,
+                    onCheckedChange = { autoFailoverEnabled = it }
+                )
+                SettingsEditItem(
+                    title = stringResource(R.string.title_pref_auto_failover_interval),
+                    value = autoFailoverInterval,
+                    enabled = autoFailoverEnabled,
+                    keyboardNumber = true,
+                    onValueChanged = {
+                        if (it.length <= 3 && it.all { char -> char.isDigit() }) autoFailoverInterval = it
+                    }
+                )
+                SettingsEditItem(
+                    title = stringResource(R.string.title_pref_auto_failover_failures),
+                    value = autoFailoverFailures,
+                    enabled = autoFailoverEnabled,
+                    keyboardNumber = true,
+                    onValueChanged = {
+                        if (it.length <= 1 && it.all { char -> char.isDigit() }) autoFailoverFailures = it
+                    }
                 )
             }
 

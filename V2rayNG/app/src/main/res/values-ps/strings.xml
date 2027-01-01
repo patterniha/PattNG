@@ -772,4 +772,10 @@
     <string name="action_more">نور</string>
     <string name="action_clear">پاکول</string>
     <string name="connection_connected_tv">وصل دی</string>
+
+    <!-- Automatic configuration failover -->
+    <string name="title_pref_auto_failover_enabled">د کانفیګ اتومات بدلون</string>
+    <string name="summary_pref_auto_failover_enabled">فعال پروفایل څاري او د پرله‌پسې ناکامیو وروسته په همدې ګروپ کې بل د لاسرسي وړ پروفایل ټاکي. کله چې اصلي ټاکل شوی پروفایل بېرته کار وکړي، هغه ته ستنېږي. که بدیل پروفایل ونښلي، بدلون نه کوي.</string>
+    <string name="title_pref_auto_failover_interval">د اتصال د ازموینې واټن (ثانیې)</string>
+    <string name="title_pref_auto_failover_failures">له بدلون مخکې د ناکامیو شمېر</string>
 </resources>

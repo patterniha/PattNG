@@ -859,4 +859,10 @@
     <string name="action_more">Thêm</string>
     <string name="action_clear">Xoá</string>
     <string name="connection_connected_tv">Đã kết nối</string>
+
+    <!-- Automatic configuration failover -->
+    <string name="title_pref_auto_failover_enabled">Tự động chuyển cấu hình</string>
+    <string name="summary_pref_auto_failover_enabled">Theo dõi cấu hình đang hoạt động và chuyển sang cấu hình có thể kết nối trong cùng nhóm sau nhiều lần thất bại. Khi cấu hình ban đầu hoạt động lại, ứng dụng sẽ quay về cấu hình đó. Không chuyển nếu không có cấu hình thay thế kết nối được.</string>
+    <string name="title_pref_auto_failover_interval">Khoảng thời gian kiểm tra kết nối (giây)</string>
+    <string name="title_pref_auto_failover_failures">Số lần thất bại trước khi chuyển</string>
 </resources>
